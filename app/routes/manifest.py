@@ -106,7 +106,7 @@ MANIFEST: dict[str, Any] = {
         },
     ],
     "behaviorHints": {"configurable": True},
-    "resources": ["catalog", "meta", "subtitles"],
+    "resources": ["catalog", "meta", "player"],
     "idPrefixes": ["mal", "kitsu", "tt", "tvdb", "tmdb"],
 }
 

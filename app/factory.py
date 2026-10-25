@@ -1,8 +1,8 @@
 from app.app import App
 from app.routes.auth import auth_blueprint
 from app.routes.catalog import catalog_bp
-from app.routes.content_sync import content_sync_bp
 from app.routes.manifest import manifest_blueprint
+from app.routes.player import player_bp
 from app.routes.meta import meta_bp
 from app.routes.ui import ui_bp
 from app.services.cinemeta_service import CinemetaService
@@ -17,7 +17,7 @@ def create_app() -> App:
     app_.register_blueprint(manifest_blueprint)
     app_.register_blueprint(catalog_bp)
     app_.register_blueprint(meta_bp)
-    app_.register_blueprint(content_sync_bp)
+    app_.register_blueprint(player_bp)
     app_.register_blueprint(ui_bp)
 
     app_.mal = MalService()
