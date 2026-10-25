@@ -11,19 +11,21 @@ from quart import Blueprint
 
 from app.app import get_app
 from app.lib.content_sync import handle_content_id
+from app.lib.metadata import parse_query_params
 
 from ..services.db import get_valid_user
 from .utils import log_error, respond_with
 
 player_bp = Blueprint("player", __name__)
-
 _IGNORED_STATUSES = frozenset({"on_hold", "dropped"})
 
 
 @player_bp.route(
     "/<user_id>/player/<string:meta_type>/<string:meta_id>/<path:extras>.json"
 )
-async def addon_player(user_id: str, meta_type: str, meta_id: str, extras: str):  # noqa: ARG001
+async def addon_player(
+    user_id: str, _meta_type: str, meta_id: str, extras: str
+):  # noqa: ARG001
     """
     Handle player events from Stremio for playback-based MAL sync.
 
@@ -33,7 +35,7 @@ async def addon_player(user_id: str, meta_type: str, meta_id: str, extras: str):
     mal_service = get_app().mal
     cinemeta_service = get_app().cinemeta
 
-    filters = _parse_stremio_filters(urllib.parse.unquote(extras))
+    filters = parse_query_params(urllib.parse.unquote(extras))
     action = filters.get("action", "")
 
     if action not in ("start", "stop"):
@@ -99,22 +101,3 @@ async def addon_player(user_id: str, meta_type: str, meta_id: str, extras: str):
     except HTTPError as e:
         log_error("HTTP_ERROR", str(e), e.message, e.code)
         return await respond_with({"success": False})
-
-
-def _parse_stremio_filters(extra: str | None) -> dict:
-    """
-    Converts:
-        "genre=Action&search=batman&skip=20"
-    into:
-        {"genre": "Action", "search": "batman", "skip": "20"}
-    """
-    if not extra:
-        return {}
-
-    filters = {}
-    for part in extra.split("&"):
-        if "=" not in part:
-            continue
-        key, value = part.split("=", 1)
-        filters[key] = value
-    return filters
