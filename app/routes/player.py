@@ -59,12 +59,24 @@ async def addon_player(user_id: str, meta_type: str, meta_id: str, extras: str):
             )
             if current_status in _IGNORED_STATUSES:
                 return await respond_with({"success": True})
-            await mal_service.sync_anime_status(
-                token=token,
-                anime_id=mal_id,
-                episode=current_episode,
-                sync_unlisted=sync_unlisted,
+
+            # Promote plan_to_watch (or unlisted) to watching without touching
+            # the episode counter — the counter advances only on stop at >=80%.
+            needs_status_change = current_status == "plan_to_watch" or (
+                not current_status and sync_unlisted
             )
+            if needs_status_change:
+                num_watched = (
+                    anime.my_list_status.num_episodes_watched
+                    if anime.my_list_status
+                    else 0
+                )
+                await mal_service.update_watch_status(
+                    token=token,
+                    anime_id=mal_id,
+                    episode=num_watched,
+                    status="watching",
+                )
 
         elif action == "stop":
             try:

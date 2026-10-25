@@ -86,50 +86,54 @@ async def test_stop_below_threshold_skips_sync(mock_id, mock_sync, mock_user, cl
 
 @pytest.mark.asyncio
 @patch("app.routes.player.get_valid_user")
-@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.player.handle_content_id", new_callable=AsyncMock)
-async def test_start_plan_to_watch_calls_sync(
-    mock_id, mock_details, mock_sync, mock_user, client
+async def test_start_plan_to_watch_calls_update_without_advancing_episode(
+    mock_id, mock_details, mock_update, mock_user, client
 ):
-    mock_id.return_value = ("12345", 1)
+    mock_id.return_value = ("12345", 3)  # user is on episode 3
     mock_user.return_value = (VALID_USER, None)
-    mock_details.return_value = _make_anime("plan_to_watch")
-    mock_sync.return_value = UpdateStatus.OK
+    mock_details.return_value = _make_anime("plan_to_watch")  # 0 episodes watched
 
     extras = _extras("start")
     response = await client.get(f"123/player/anime/mal:12345/{extras}.json")
     assert response.status_code == 200
     data = await response.json
     assert data["success"] is True
-    mock_sync.assert_called_once()
+    # Episode counter must stay at 0 (not jump to 3)
+    mock_update.assert_called_once()
+    _, kwargs = mock_update.call_args
+    assert kwargs["episode"] == 0
+    assert kwargs["status"] == "watching"
 
 
 @pytest.mark.asyncio
 @patch("app.routes.player.get_valid_user")
-@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.player.handle_content_id", new_callable=AsyncMock)
-async def test_start_watching_calls_sync(mock_id, mock_details, mock_sync, mock_user, client):
+async def test_start_already_watching_skips_update(
+    mock_id, mock_details, mock_update, mock_user, client
+):
     mock_id.return_value = ("12345", 2)
     mock_user.return_value = (VALID_USER, None)
     mock_details.return_value = _make_anime("watching")
-    mock_sync.return_value = UpdateStatus.OK
 
     extras = _extras("start")
     response = await client.get(f"123/player/anime/mal:12345/{extras}.json")
     assert response.status_code == 200
     data = await response.json
     assert data["success"] is True
-    mock_sync.assert_called_once()
+    mock_update.assert_not_called()
 
 
 @pytest.mark.asyncio
 @patch("app.routes.player.get_valid_user")
-@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.player.handle_content_id", new_callable=AsyncMock)
-async def test_start_on_hold_skips_sync(mock_id, mock_details, mock_sync, mock_user, client):
+async def test_start_on_hold_skips_update(mock_id, mock_details, mock_update, mock_user, client):
     mock_id.return_value = ("12345", 1)
     mock_user.return_value = (VALID_USER, None)
     mock_details.return_value = _make_anime("on_hold")
@@ -139,15 +143,15 @@ async def test_start_on_hold_skips_sync(mock_id, mock_details, mock_sync, mock_u
     assert response.status_code == 200
     data = await response.json
     assert data["success"] is True
-    mock_sync.assert_not_called()
+    mock_update.assert_not_called()
 
 
 @pytest.mark.asyncio
 @patch("app.routes.player.get_valid_user")
-@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.player.handle_content_id", new_callable=AsyncMock)
-async def test_start_dropped_skips_sync(mock_id, mock_details, mock_sync, mock_user, client):
+async def test_start_dropped_skips_update(mock_id, mock_details, mock_update, mock_user, client):
     mock_id.return_value = ("12345", 1)
     mock_user.return_value = (VALID_USER, None)
     mock_details.return_value = _make_anime("dropped")
@@ -157,7 +161,7 @@ async def test_start_dropped_skips_sync(mock_id, mock_details, mock_sync, mock_u
     assert response.status_code == 200
     data = await response.json
     assert data["success"] is True
-    mock_sync.assert_not_called()
+    mock_update.assert_not_called()
 
 
 @pytest.mark.asyncio
