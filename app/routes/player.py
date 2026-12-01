@@ -64,7 +64,7 @@ async def addon_player(
 
             # Promote plan_to_watch (or unlisted) to watching without touching
             # the episode counter — the counter advances only on stop at >=80%.
-            needs_status_change = current_status == "plan_to_watch" or (
+            needs_status_change = (current_status == "plan_to_watch") or (
                 not current_status and sync_unlisted
             )
             if needs_status_change:
