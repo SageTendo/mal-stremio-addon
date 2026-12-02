@@ -27,14 +27,6 @@ class _SQLiteBackend(DBBackend):
         "track_unlisted_anime",
         "nsfw_enabled",
     )
-    _UPSERT_USER = (
-        "INSERT INTO users ({cols}) VALUES ({placeholders}) "
-        "ON CONFLICT(uid) DO UPDATE SET {updates}"
-    ).format(
-        cols=", ".join(_COLS),
-        placeholders=", ".join("?" * len(_COLS)),
-        updates=", ".join(f"{col} = excluded.{col}" for col in _COLS if col != "uid"),
-    )
     _CREATE_USER_TABLE = """
         CREATE TABLE IF NOT EXISTS users (
             uid TEXT PRIMARY KEY,
@@ -81,17 +73,24 @@ class _SQLiteBackend(DBBackend):
 
     def store_user(self, user_details: dict) -> bool:
         data = user_details.copy()
-        data["uid"] = data.pop("id", data.get("uid"))
+        uid = data.pop("id", data.get("uid"))
 
         if isinstance(data.get("catalogs"), list):
             data["catalogs"] = json.dumps(data["catalogs"])
         if isinstance(data.get("last_updated"), datetime):
             data["last_updated"] = data["last_updated"].isoformat()
 
-        values = [data.get(col) for col in self._COLS]
+        # Upsert only the provided columns
+        cols = [col for col in self._COLS if col in data and col != "uid"]
         try:
             with self._connect() as con:
-                con.execute(self._UPSERT_USER, values)
+                con.execute("INSERT OR IGNORE INTO users (uid) VALUES (?)", (uid,))
+                if cols:
+                    assignments = ", ".join(f"{col} = ?" for col in cols)
+                    con.execute(
+                        f"UPDATE users SET {assignments} WHERE uid = ?",
+                        [data[col] for col in cols] + [uid],
+                    )
             return True
         except sqlite3.Error:
             return False
