@@ -16,36 +16,36 @@ class _SQLiteBackend(DBBackend):
         )
     """
 
-    _COLS = (
-        "uid",
-        "access_token",
-        "refresh_token",
-        "expires_in",
-        "last_updated",
-        "catalogs",
-        "sort_watchlist",
-        "track_unlisted_anime",
-        "nsfw_enabled",
+    _USER_COLUMNS = {
+        "uid": "TEXT PRIMARY KEY",
+        "access_token": "TEXT",
+        "refresh_token": "TEXT",
+        "expires_in": "INTEGER",
+        "last_updated": "TEXT",
+        "catalogs": "TEXT",
+        "sort_watchlist": "TEXT",
+        "sort_seasonal": "TEXT",
+        "track_unlisted_anime": "INTEGER",
+        "nsfw_enabled": "INTEGER",
+    }
+
+    _COLS = tuple(_USER_COLUMNS)
+    _CREATE_USER_TABLE = "CREATE TABLE IF NOT EXISTS users ({})".format(
+        ", ".join(f"{col} {col_type}" for col, col_type in _USER_COLUMNS.items())
     )
-    _CREATE_USER_TABLE = """
-        CREATE TABLE IF NOT EXISTS users (
-            uid TEXT PRIMARY KEY,
-            access_token TEXT,
-            refresh_token TEXT,
-            expires_in INTEGER,
-            last_updated TEXT,
-            catalogs TEXT,
-            sort_watchlist TEXT,
-            track_unlisted_anime INTEGER,
-            nsfw_enabled INTEGER
-        )
-    """
 
     def __init__(self):
         self._path = Config.SQLITE_PATH
         with self._connect() as con:
             con.execute(self._CREATE_USER_TABLE)
             con.execute(self._CREATE_CACHE_TABLE)
+            self._add_missing_user_columns(con)
+
+    def _add_missing_user_columns(self, con: sqlite3.Connection) -> None:
+        existing = {row["name"] for row in con.execute("PRAGMA table_info(users)")}
+        for col, col_type in self._USER_COLUMNS.items():
+            if col not in existing:
+                con.execute(f"ALTER TABLE users ADD COLUMN {col} {col_type}")
 
     def _connect(self):
         con = sqlite3.connect(self._path)

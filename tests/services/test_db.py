@@ -1,4 +1,5 @@
 import datetime
+import sqlite3
 from unittest.mock import patch
 
 import mongomock
@@ -87,6 +88,27 @@ def test_backend_store_existing_user_with_only_id(backend):
     assert backend.get_user("123")["access_token"] == "tok"
 
 
+def test_backend_round_trips_every_user_field(backend):
+    user = {
+        "id": "123",
+        "access_token": "access",
+        "refresh_token": "refresh",
+        "expires_in": 3600,
+        "last_updated": datetime.datetime(2026, 1, 1, 12, 0, 0),
+        "catalogs": ["watching", "completed"],
+        "sort_watchlist": "anime_title",
+        "sort_seasonal": "anime_score",
+        "track_unlisted_anime": True,
+        "nsfw_enabled": True,
+    }
+    assert backend.store_user(user) is True
+
+    stored = backend.get_user("123")
+    for field, value in user.items():
+        if field != "id":
+            assert stored[field] == value, field
+
+
 def test_backend_get_nonexistent_user(backend):
     assert backend.get_user("nonexistent") is None
 
@@ -111,6 +133,97 @@ def test_cache_overwrite(backend):
 def test_cache_expiry(backend):
     backend.set_cache("key", {"a": 1}, -1)
     assert backend.get_cache("key") is None
+
+
+# ── SQLite schema migration tests ─────────────────────────────────────────────
+
+# The users table as it existed before sort_seasonal was added. Kept verbatim so
+# the migration is tested against a real pre-existing database shape.
+_LEGACY_USERS_TABLE = """
+    CREATE TABLE users (
+        uid TEXT PRIMARY KEY,
+        access_token TEXT,
+        refresh_token TEXT,
+        expires_in INTEGER,
+        last_updated TEXT,
+        catalogs TEXT,
+        sort_watchlist TEXT,
+        track_unlisted_anime INTEGER,
+        nsfw_enabled INTEGER
+    )
+"""
+
+
+def _user_table_columns(db_path) -> list[str]:
+    with sqlite3.connect(db_path) as con:
+        return [row[1] for row in con.execute("PRAGMA table_info(users)")]
+
+
+@pytest.fixture
+def legacy_db_path(tmp_path):
+    db_path = tmp_path / "legacy.db"
+    with sqlite3.connect(db_path) as con:
+        con.execute(_LEGACY_USERS_TABLE)
+        con.execute(
+            "INSERT INTO users (uid, access_token, catalogs, sort_watchlist, "
+            "track_unlisted_anime, nsfw_enabled) VALUES (?, ?, ?, ?, ?, ?)",
+            ("123", "tok", '["watching"]', "anime_title", 1, 1),
+        )
+    con.close()
+    return db_path
+
+
+def _open_backend(db_path) -> _SQLiteBackend:
+    with patch.object(Config, "SQLITE_PATH", str(db_path)):
+        return _SQLiteBackend()
+
+
+def test_sqlite_new_db_has_all_user_columns(tmp_path):
+    db_path = tmp_path / "new.db"
+    _open_backend(db_path)
+    assert _user_table_columns(db_path) == list(_SQLiteBackend._USER_COLUMNS)
+
+
+def test_sqlite_adds_missing_columns_to_existing_db(legacy_db_path):
+    assert "sort_seasonal" not in _user_table_columns(legacy_db_path)
+
+    _open_backend(legacy_db_path)
+
+    assert set(_user_table_columns(legacy_db_path)) == set(
+        _SQLiteBackend._USER_COLUMNS
+    )
+
+
+def test_sqlite_migration_keeps_existing_users(legacy_db_path):
+    backend = _open_backend(legacy_db_path)
+
+    user = backend.get_user("123")
+    assert user["access_token"] == "tok"
+    assert user["catalogs"] == ["watching"]
+    assert user["sort_watchlist"] == "anime_title"
+    assert user["track_unlisted_anime"] is True
+    assert user["nsfw_enabled"] is True
+    assert user["sort_seasonal"] is None
+
+
+def test_sqlite_migrated_db_stores_new_column(legacy_db_path):
+    backend = _open_backend(legacy_db_path)
+
+    assert backend.store_user({"id": "123", "sort_seasonal": "anime_score"})
+
+    user = backend.get_user("123")
+    assert user["sort_seasonal"] == "anime_score"
+    assert user["sort_watchlist"] == "anime_title"
+
+
+def test_sqlite_migration_is_idempotent(legacy_db_path):
+    _open_backend(legacy_db_path)
+    columns = _user_table_columns(legacy_db_path)
+
+    # Reopening an already-migrated database must not try to re-add columns
+    _open_backend(legacy_db_path)
+
+    assert _user_table_columns(legacy_db_path) == columns
 
 
 # ── Service-layer tests (mock db_backend) ─────────────────────────────────────
