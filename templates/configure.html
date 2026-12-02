@@ -33,6 +33,24 @@
 
 
 {% block content %}
+    {% if legacy_install %}
+        <div class="alert alert-warning mb-3" role="alert" id="legacy-install-banner">
+            <h6 class="alert-heading fw-semibold">
+                <i class="fa-solid fa-triangle-exclamation me-2"></i>Your Stremio install is out of date
+            </h6>
+            <p class="mb-2 small">
+                Your installed addon still syncs when playback <em>starts</em>, so episodes can be marked as watched
+                even if you don't finish them. The new version only counts an episode once you've watched at least 80%
+                of it.
+            </p>
+            <p class="mb-2 small">
+                To update, uninstall the MAL addon in Stremio, then install it again using the button below.
+            </p>
+            <button class="btn btn-warning btn-sm" onclick="location.href='{{ manifest_magnet }}'">
+                Reinstall in Stremio
+            </button>
+        </div>
+    {% endif %}
     {# Description #}
     <div class="card text-left bg-dark text-white">
         <h5 class="card-title">Configure MAL-Stremio Addon</h5>
