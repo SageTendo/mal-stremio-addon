@@ -48,6 +48,45 @@ def test_backend_update_user(backend):
     assert user["access_token"] == "tok"
 
 
+def test_backend_partial_update_keeps_other_fields(backend):
+    backend.store_user(
+        {
+            "id": "123",
+            "access_token": "old-access",
+            "refresh_token": "old-refresh",
+            "catalogs": ["watching", "completed"],
+            "sort_watchlist": "anime_title",
+            "track_unlisted_anime": True,
+            "nsfw_enabled": True,
+        }
+    )
+
+    # Same shape as the token-only update stored by the /refresh route
+    assert backend.store_user(
+        {
+            "id": "123",
+            "access_token": "new-access",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600,
+            "last_updated": datetime.datetime.utcnow(),
+        }
+    )
+
+    user = backend.get_user("123")
+    assert user["access_token"] == "new-access"
+    assert user["refresh_token"] == "new-refresh"
+    assert user["catalogs"] == ["watching", "completed"]
+    assert user["sort_watchlist"] == "anime_title"
+    assert user["track_unlisted_anime"] is True
+    assert user["nsfw_enabled"] is True
+
+
+def test_backend_store_existing_user_with_only_id(backend):
+    backend.store_user({"id": "123", "access_token": "tok"})
+    assert backend.store_user({"id": "123"}) is True
+    assert backend.get_user("123")["access_token"] == "tok"
+
+
 def test_backend_get_nonexistent_user(backend):
     assert backend.get_user("nonexistent") is None
 
