@@ -170,3 +170,53 @@ async def test_logout(client):
     await client.get("/logout", follow_redirects=True)
     async with client.session_transaction() as sess:
         assert "user" not in sess
+
+
+_CONFIGURE_USER = {
+    "uid": "123",
+    "name": "Tester",
+    "picture": "",
+    "access_token": "test_access_token",
+    "refresh_token": "test_refresh_token",
+    "expires_in": 9999999999,
+    "last_updated": datetime.utcnow(),
+}
+
+
+async def _get_configure(client):
+    async with client.session_transaction() as sess:
+        sess["user"] = {"uid": "123", "refresh_token": "test_refresh_token"}
+    return await client.get("/configure")
+
+
+@pytest.mark.asyncio
+@patch("app.routes.ui.is_legacy_install", return_value=True)
+@patch("app.routes.ui.get_user")
+async def test_configure_shows_reinstall_banner_for_legacy_install(
+    mock_get_user, mock_is_legacy, client
+):
+    mock_get_user.return_value = dict(_CONFIGURE_USER)
+
+    response = await _get_configure(client)
+
+    assert response.status_code == 200
+    html = await response.get_data(as_text=True)
+    assert "legacy-install-banner" in html
+    assert "no-cache" in response.headers["Cache-Control"]
+    mock_is_legacy.assert_called_once_with("123")
+
+
+@pytest.mark.asyncio
+@patch("app.routes.ui.is_legacy_install", return_value=False)
+@patch("app.routes.ui.get_user")
+async def test_configure_hides_reinstall_banner_for_current_install(
+    mock_get_user, _mock_is_legacy, client
+):
+    mock_get_user.return_value = dict(_CONFIGURE_USER)
+
+    response = await _get_configure(client)
+
+    assert response.status_code == 200
+    html = await response.get_data(as_text=True)
+    assert "legacy-install-banner" not in html
+    assert "max-age=3600" in response.headers["Cache-Control"]

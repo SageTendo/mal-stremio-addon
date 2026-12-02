@@ -12,21 +12,23 @@ convenience of Stremio.
   watch, and any other categories you have set up.
 - **Genre Filtering**: Filter the content based on genres, such as Action, Adventure, Comedy, Drama, etc.
 - **Content Tracking and Syncing from within Stremio**:
-    - Currently, only Kitsu catalogs are supported.
-    - When users watch content in their "plan to watch" list:
-        - Shows will be marked as watching and moved to the "watching" list, and the currently watched episode will be
-          updated on MyAnimeList.
-        - Movies will be moved to the "completed" list.
-    - When users watch content in their "watching" list:
-        - Episodes watched will be updated for shows, and a show is marked and moved to the "completed" list when the
-          last episode is watched.
-    - When users watch content in their "on hold" list:
-        - When a new episode is watched, the show is moved to the "watching" list.
+    - Syncing is based on playback. Stremio tells the addon when you start and stop watching, and how far through the
+      video you got.
+    - An episode or movie only counts as watched once you've watched **at least 80%** of it.
+    - When you **start** watching something in your "plan to watch" list, it's moved to "watching". Your episode count
+      isn't changed until you finish the episode.
+    - When you **finish** an episode (80% or more):
+        - Shows in your "plan to watch", "watching" or "on hold" lists are moved to "watching" and the episode count is
+          updated. A show is moved to "completed" when you finish its last episode.
+        - Movies are moved to "completed".
+        - Re-watching an episode you've already watched doesn't change anything.
+    - Anime in your "dropped" list is never changed automatically, and starting an "on hold" show doesn't resume it.
+      Only finishing a new episode does.
+    - Anime that isn't on your list is only added if "track unlisted anime" is enabled in the addon settings.
 
-**NOTE**: Due to Stremio not having a native way of handling content tracking, the only way to achieve this is by having
-Stremio request subtitles from the addon. Instead of returning subtitles, the addon will look at the content that is
-currently being played that the subtitles are being requested for and mark that content accordingly upon playback, not
-when the content has been watched all the way through.
+**Updating from an older version**: older installs synced by having Stremio request subtitles, which marked episodes as
+watched as soon as playback started. That still works for now, but to get playback-based syncing you need to reinstall
+the addon: sign in on [the addon website](https://mal-stremio.vercel.app/) and install it again in Stremio.
 
 ## Installation 🛠️
 

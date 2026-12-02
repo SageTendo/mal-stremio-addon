@@ -11,7 +11,7 @@ from quart import Blueprint, abort, url_for
 
 import config
 from app.app import get_app
-from app.lib.metadata import get_transport_url
+from app.lib.metadata import get_transport_url, parse_query_params
 
 from ..services.db import get_valid_user
 from .manifest import MANIFEST
@@ -68,7 +68,7 @@ async def addon_catalog(
     )
 
     try:
-        filters = _parse_stremio_filters(extras)
+        filters = parse_query_params(extras)
         offset = int(filters.get("skip", 0))
         genre = filters.get("genre", "")
         search = filters.get("search", "")
@@ -133,22 +133,3 @@ def _is_valid_catalog(catalog_type: str, catalog_id: str):
     if catalog_type not in MANIFEST["types"]:
         return False
     return any(catalog["id"] == catalog_id for catalog in MANIFEST["catalogs"])
-
-
-def _parse_stremio_filters(extra: str | None) -> dict:
-    """
-    Converts:
-        "genre=Action&search=batman&skip=20"
-    into:
-        {"genre": "Action", "search": "batman", "skip": "20"}
-    """
-    if not extra:
-        return {}
-
-    filters = {}
-    for part in extra.split("&"):
-        if "=" not in part:
-            continue
-        key, value = part.split("=", 1)
-        filters[key] = value
-    return filters
