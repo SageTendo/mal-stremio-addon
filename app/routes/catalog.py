@@ -82,7 +82,7 @@ async def addon_catalog(
         if search:
             anime_list = await mal_service.search_anime(query=search, offset=offset)
         elif catalog_id == "seasonal":
-            sort = user.get("sort_seasonal", config.DEFAULT_SEASONAL_SORT_OPTION)
+            sort = user.get("sort_seasonal") or config.DEFAULT_SEASONAL_SORT_OPTION
             anime_list = await mal_service.get_seasonal_anime_list(
                 token=token,
                 offset=offset,
@@ -92,7 +92,7 @@ async def addon_catalog(
                 season=filters.get("season", "summer"),
             )
         else:
-            sort = user.get("sort_watchlist", config.DEFAULT_SORT_OPTION)
+            sort = user.get("sort_watchlist") or config.DEFAULT_SORT_OPTION
             anime_list = await mal_service.get_user_anime_list(
                 token=token,
                 status=catalog_id,
