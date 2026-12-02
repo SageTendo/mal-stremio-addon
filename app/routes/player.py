@@ -24,9 +24,7 @@ _IGNORED_STATUSES = frozenset({"on_hold", "dropped"})
 @player_bp.route(
     "/<user_id>/player/<string:_meta_type>/<string:meta_id>/<path:extras>.json"
 )
-async def addon_player(
-    user_id: str, _meta_type: str, meta_id: str, extras: str
-):  # noqa: ARG001
+async def addon_player(user_id: str, _meta_type: str, meta_id: str, extras: str):  # noqa: ARG001
     """
     Handle player events from Stremio for playback-based MAL sync.
 
