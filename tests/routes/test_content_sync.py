@@ -127,6 +127,285 @@ async def test_handle_mapped_movie_imdb_id_without_season_episode_resolves_as_ep
     assert episode == 1
 
 
+# ----- Content Sync / Route Tests -----
+@pytest.fixture(autouse=True)
+def mock_mark_legacy_install():
+    with patch("app.routes.content_sync.mark_legacy_install") as mock_mark:
+        yield mock_mark
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.routes.content_sync.get_valid_user")
+async def test_legacy_sync_flags_user_as_legacy_install(
+    mock_user, mock_sync, mock_mark_legacy_install, client
+):
+    mock_user.return_value = {"access_token": "t"}, None
+    mock_sync.return_value = UpdateStatus.OK
+
+    response = await client.get("123/subtitles/anime/mal:12345.json")
+
+    assert response.status_code == 200
+    mock_mark_legacy_install.assert_called_once_with("123")
+
+
+@pytest.mark.asyncio
+@patch("app.routes.content_sync.get_valid_user")
+async def test_legacy_sync_invalid_user_is_not_flagged(
+    mock_user, mock_mark_legacy_install, client
+):
+    mock_user.return_value = {}, "No user found. Please re-login to MyAnimeList."
+
+    await client.get("123/subtitles/anime/mal:12345.json")
+
+    mock_mark_legacy_install.assert_not_called()
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+async def test_addon_content_sync_valid_movie_update(
+    mock_update_watch_status, mock_anime, client
+):
+    mock_anime.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 1,
+            "my_list_status": {
+                "status": "plan_to_watch",
+                "num_episodes_watched": 0,
+            },
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "completed",
+            "num_episodes_watched": 1,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.OK.value
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+@patch("app.routes.content_sync.get_valid_user")
+async def test_update_untracked_anime_when_enabled(
+    mock_user, mock_update_watch_status, mock_get_anime_details, client
+):
+    mock_user.return_value = {"track_unlisted_anime": True}, None
+    mock_get_anime_details.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 2,
+            "my_list_status": None,
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "watching",
+            "num_episodes_watched": 1,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.OK.value
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+@patch("app.routes.content_sync.get_valid_user")
+async def test_update_untracked_anime_when_disabled(
+    mock_get_user, mock_update_watch_status, mock_get_anime_details, client
+):
+    mock_get_user.return_value = {"track_unlisted_anime": False}, None
+    mock_get_anime_details.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 2,
+            "my_list_status": None,
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "watching",
+            "num_episodes_watched": 1,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.NOT_LIST.value
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+async def test_addon_content_sync_valid_movie_set_watched(
+    mock_update_watch_status, mock_get_anime_details, client
+):
+    mock_get_anime_details.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 1,
+            "my_list_status": {"status": "watching", "num_episodes_watched": 1},
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "completed",
+            "num_episodes_watched": 1,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.OK.value
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+async def test_addon_content_sync_valid_movie_no_update(
+    mock_update_watch_status, mock_get_anime_details, client
+):
+    mock_get_anime_details.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 1,
+            "my_list_status": {"status": "completed", "num_episodes_watched": 1},
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "completed",
+            "num_episodes_watched": 1,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.NULL.value
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+async def test_addon_content_sync_valid_series_update(
+    mock_update_watch_status, mock_get_anime_details, client
+):
+    mock_get_anime_details.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 3,
+            "my_list_status": {"status": "watching", "num_episodes_watched": 1},
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "watching",
+            "num_episodes_watched": 2,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345:3.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.OK.value
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.get_anime_details")
+@patch("app.services.mal_service.MalService.update_watch_status")
+async def test_addon_content_sync_valid_series_no_update(
+    mock_update_watch_status, mock_get_anime_details, client
+):
+    mock_get_anime_details.return_value = Anime(
+        {
+            "id": "12345",
+            "title": {
+                "english": "Title",
+                "japanese": "Title",
+                "synonyms": [],
+            },
+            "num_episodes": 3,
+            "my_list_status": {"status": "watching", "num_episodes_watched": 2},
+        }
+    )
+    mock_update_watch_status.return_value = WatchStatus(
+        data={
+            "status": "watching",
+            "num_episodes_watched": 2,
+        },
+        anime_id="12345",
+    )
+
+    response = await client.get("123/subtitles/anime/kitsu:12345:2.json")
+    assert response.status_code == 200
+
+    data = await response.json
+    assert "message" in data
+    assert data["subtitles"][0]["lang"] == UpdateStatus.NULL.value
+
+
 # ----- Watch Dates -----
 def test_start_date_set_on_new_watch():
     anime = Anime(

@@ -20,6 +20,12 @@ UNLISTED_TRACKING_USER = {**VALID_USER, "track_unlisted_anime": True}
 _MAL_URL = "123/player/anime/mal:12345/{extras}.json"
 
 
+@pytest.fixture(autouse=True)
+def mock_clear_legacy_install():
+    with patch("app.routes.player.clear_legacy_install") as mock_clear:
+        yield mock_clear
+
+
 def _make_anime(status: str, num_episodes: int = 12, watched: int = 0) -> Anime:
     my_list_status = (
         {"status": status, "num_episodes_watched": watched} if status else None
@@ -481,3 +487,33 @@ async def test_start_mal_error_returns_failure(
 
     assert data["success"] is False
     mock_update.assert_not_called()
+
+
+# ----- Legacy install flag -----
+@pytest.mark.asyncio
+@patch("app.routes.player.get_valid_user")
+@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.routes.player.handle_content_id", new_callable=AsyncMock)
+async def test_player_event_clears_legacy_install_flag(
+    mock_id, mock_sync, mock_user, mock_clear_legacy_install, client
+):
+    mock_id.return_value = ("12345", 1)
+    mock_user.return_value = (VALID_USER, None)
+
+    await _get(client, "stop", current_time=1000, duration=6000)
+
+    mock_clear_legacy_install.assert_called_once_with("123")
+
+
+@pytest.mark.asyncio
+@patch("app.routes.player.get_valid_user")
+@patch("app.routes.player.handle_content_id", new_callable=AsyncMock)
+async def test_player_event_invalid_user_does_not_clear_flag(
+    mock_id, mock_user, mock_clear_legacy_install, client
+):
+    mock_id.return_value = ("12345", 1)
+    mock_user.return_value = ({}, "No user found. Please re-login to MyAnimeList.")
+
+    await _get(client, "stop", current_time=5000, duration=6000)
+
+    mock_clear_legacy_install.assert_not_called()

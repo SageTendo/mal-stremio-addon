@@ -11,6 +11,7 @@ from quart import Blueprint
 
 from app.app import get_app
 from app.lib.content_sync import handle_content_id
+from app.lib.legacy_install import clear_legacy_install
 from app.lib.metadata import parse_query_params
 
 from ..services.db import get_valid_user
@@ -49,6 +50,9 @@ async def addon_player(
     user, error = get_valid_user(user_id)
     if error:
         return await respond_with({"success": False})
+
+    # A player event proves this install has the current manifest.
+    clear_legacy_install(user_id)
 
     token = user.get("access_token", "")
     sync_unlisted = user.get("track_unlisted_anime", False)
