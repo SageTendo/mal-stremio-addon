@@ -1,10 +1,9 @@
 from abc import ABC, abstractmethod
-from typing import Optional
 
 
 class DBBackend(ABC):
     @abstractmethod
-    def get_user(self, user_id: str) -> Optional[dict]:
+    def get_user(self, user_id: str) -> dict | None:
         raise NotImplementedError
 
     @abstractmethod
@@ -12,7 +11,7 @@ class DBBackend(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def get_cache(self, key: str) -> Optional[dict]:
+    def get_cache(self, key: str) -> dict | None:
         raise NotImplementedError
 
     @abstractmethod

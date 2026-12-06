@@ -1,7 +1,6 @@
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Optional
 
 import config
 from app.routes.utils import log_error
@@ -14,8 +13,8 @@ PRIORITY = ("imdb", "tvdb", "tmdb")
 class MappingEntry:
     identifier_type: str
     identifier: str
-    mal_id: Optional[int] = None
-    kitsu_id: Optional[int] = None
+    mal_id: int | None = None
+    kitsu_id: int | None = None
     from_season: int = 1
     from_episode: int = 1
     non_imdb_episodes: frozenset = field(default_factory=frozenset)
@@ -33,7 +32,7 @@ class ResolvedMapping:
     from_season: int = 1
     from_episode: int = 1
     non_imdb_episodes: frozenset = field(default_factory=frozenset)
-    next_from_season: Optional[int] = None
+    next_from_season: int | None = None
 
 
 @dataclass(frozen=True)
@@ -49,7 +48,7 @@ class InboundResolution:
     from_season: int
     from_episode: int
     non_imdb_episodes: frozenset
-    next_from_season: Optional[int] = None
+    next_from_season: int | None = None
 
 
 # anime-list-mini.json (MAL-keyed, Fribb)
@@ -238,7 +237,7 @@ def load_mapping_db() -> None:
 
 def _next_season_boundary(
     siblings: list[MappingEntry], current: MappingEntry
-) -> Optional[int]:
+) -> int | None:
     """
     The from_season of the next entry starting a strictly later season than
     `current`, used to bound `current`'s season range for the per-season
@@ -268,7 +267,7 @@ def _to_resolved_mapping(
 
 
 def resolve_outbound(
-    *, mal_id: Optional[int] = None, kitsu_id: Optional[int] = None
+    *, mal_id: int | None = None, kitsu_id: int | None = None
 ) -> ResolvedMapping:
     """
     Resolve the best available Cinemeta-compatible id for a title, given its
@@ -306,7 +305,7 @@ def resolve_outbound(
 
 def _select_entry(
     entries: list[MappingEntry], season: int, episode: int
-) -> Optional[MappingEntry]:
+) -> MappingEntry | None:
     """
     Disambiguate among entries sharing one external id (a title split across
     seasons/cours) by picking the entry with the highest (from_season,
@@ -322,7 +321,7 @@ def _select_entry(
 
 def resolve_inbound(
     *, identifier_type: str, identifier: str, season: int, episode: int
-) -> Optional[InboundResolution]:
+) -> InboundResolution | None:
     """
     Resolve an incoming Cinemeta-style id (+ season/episode) back to a MAL id
     and an absolute (flat-offset) episode number. Checks the Kitsu-keyed
@@ -375,7 +374,7 @@ def compute_flat_season_episode(
 
 def parse_cinemeta_id(
     raw_id: str,
-) -> Optional[tuple[str, str, Optional[int], Optional[int]]]:
+) -> tuple[str, str, int | None, int | None] | None:
     """
     Parse a Cinemeta-style id, e.g. "tt0123456", "tt0123456:1:5", or
     "tvdb:12345:1:5", into (identifier_type, identifier, season, episode).

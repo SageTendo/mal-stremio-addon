@@ -1,5 +1,4 @@
 import urllib.parse
-from typing import Optional
 
 from mal import (
     BadRequestError,
@@ -85,7 +84,7 @@ async def addon_content_sync(
         return await respond_with({"metas": [], "message": str(e)}), 500
 
 
-def _create_sync_response(status: UpdateStatus, message: Optional[str] = None):
+def _create_sync_response(status: UpdateStatus, message: str | None = None):
     if not message:
         message = f"{status.name} - {status.value}"
 
