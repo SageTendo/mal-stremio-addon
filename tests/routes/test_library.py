@@ -428,3 +428,117 @@ async def test_unwatched_invalid_user_returns_failure(mock_id, mock_user, client
     assert response.status_code == 200
     data = await response.json
     assert data["success"] is False
+
+
+# ----- Library sync config: watched / unwatched toggles -----
+
+_MAL_METHODS = ("get_anime_details", "update_watch_status", "sync_anime_status")
+
+
+@pytest.fixture
+def mal_mocks():
+    """Patch every MalService method a library action can call."""
+    patchers = {
+        name: patch(
+            f"app.services.mal_service.MalService.{name}", new_callable=AsyncMock
+        )
+        for name in _MAL_METHODS
+    }
+    mocks = {name: p.start() for name, p in patchers.items()}
+    mocks["get_anime_details"].return_value = _make_anime("watching", num_episodes=12)
+    mocks["sync_anime_status"].return_value = UpdateStatus.OK
+    yield mocks
+    for p in patchers.values():
+        p.stop()
+
+
+def _assert_no_mal_calls(mal_mocks):
+    for name, mock in mal_mocks.items():
+        assert not mock.called, f"{name} was called"
+
+
+async def _library_event(client, mock_user, user: dict, **extras) -> dict:
+    mock_user.return_value = (user, None)
+    response = await client.get(f"123/library/anime/mal:12345/{_extras(**extras)}.json")
+    assert response.status_code == 200
+    return await response.json
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "action, setting",
+    [("watched", "library_on_watched"), ("unwatched", "library_on_unwatched")],
+)
+@pytest.mark.parametrize("video_id", ["", "mal:12345:5"])
+@patch("app.routes.library.get_valid_user")
+async def test_toggle_none_makes_no_mal_calls(
+    mock_user, action, setting, video_id, mal_mocks, client
+):
+    user = VALID_USER | {setting: "none"}
+    extras = {"action": action} | ({"videoId": video_id} if video_id else {})
+
+    data = await _library_event(client, mock_user, user, **extras)
+
+    assert data["success"] is True
+    _assert_no_mal_calls(mal_mocks)
+
+
+# Users with no settings (older users), null columns (pre-migration SQLite rows),
+# tampered values and the explicit defaults all keep today's behaviour.
+_MISSING = object()
+_DEFAULT_LIKE_VALUES = [_MISSING, None, "garbage", "default"]
+
+
+def _with_setting(setting: str, value, default: str) -> dict:
+    if value is _MISSING:
+        return dict(VALID_USER)
+    return VALID_USER | {setting: default if value == "default" else value}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", _DEFAULT_LIKE_VALUES)
+@patch("app.routes.library.get_valid_user")
+async def test_watched_default_syncs_progress_ignoring_track_unlisted(
+    mock_user, value, mal_mocks, client
+):
+    user = _with_setting("library_on_watched", value, "sync")
+    assert user["track_unlisted_anime"] is False
+
+    with patch(
+        "app.routes.library.handle_content_id",
+        new_callable=AsyncMock,
+        return_value=("12345", 5),
+    ):
+        data = await _library_event(
+            client, mock_user, user, action="watched", videoId="mal:12345:5"
+        )
+
+    assert data["success"] is True
+    mal_mocks["sync_anime_status"].assert_called_once()
+    _, kwargs = mal_mocks["sync_anime_status"].call_args
+    assert kwargs["episode"] == 5
+    assert kwargs["sync_unlisted"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", _DEFAULT_LIKE_VALUES)
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_default_rolls_back_progress(
+    mock_user, value, mal_mocks, client
+):
+    user = _with_setting("library_on_unwatched", value, "rollback")
+
+    with patch(
+        "app.routes.library.handle_content_id",
+        new_callable=AsyncMock,
+        return_value=("12345", 5),
+    ):
+        data = await _library_event(
+            client, mock_user, user, action="unwatched", videoId="mal:12345:5"
+        )
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["episode"] == 4
+    assert kwargs["status"] == "watching"

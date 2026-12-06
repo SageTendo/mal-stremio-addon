@@ -131,7 +131,43 @@
                      data-bs-parent="#addonOptionsAccordion">
                     <div class="accordion-body small">
                         Automatically add new anime you watch in Stremio to your MAL "Watching" list.
-                        <p class="fst-italic mb-0">Example: Watching "Naruto" for the first time adds it to MAL.</p>
+                        <p class="fst-italic mb-1">Example: Watching "Naruto" for the first time adds it to MAL.</p>
+                        <p class="text-muted mb-0">
+                            Applies only to playback sync. Library actions (see Library Sync) ignore this setting.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Library Sync -->
+            <div class="accordion-item bg-dark text-white border-secondary">
+                <h2 class="accordion-header" id="headingLibrarySync">
+                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#collapseLibrarySync" aria-expanded="false"
+                            aria-controls="collapseLibrarySync">
+                        <i class="fa-solid fa-rotate me-2 text-success"></i>Library Sync
+                    </button>
+                </h2>
+                <div id="collapseLibrarySync" class="accordion-collapse collapse"
+                     aria-labelledby="headingLibrarySync"
+                     data-bs-parent="#addonOptionsAccordion">
+                    <div class="accordion-body small">
+                        Choose what each Stremio library action does on your MAL list:
+                        <ul class="ms-3 mb-1">
+                            <li><b>Mark watched:</b> marking episodes or a whole series watched in Stremio updates
+                                your MAL progress, or does nothing.</li>
+                            <li><b>Mark unwatched:</b> marking episodes or a whole series unwatched in Stremio rolls
+                                back your MAL progress, or does nothing.</li>
+                        </ul>
+                        <p class="text-muted mb-1">
+                            "Track unlisted anime" applies only to playback sync, not to library actions.
+                        </p>
+                        <p class="text-warning fst-italic mb-0">
+                            <i class="fa-solid fa-exclamation-triangle me-1"></i>
+                            These settings only work in Stremio apps that send library events. Web and desktop do
+                            today; Android and iOS are unconfirmed.
+                        </p>
                     </div>
                 </div>
             </div>
@@ -233,6 +269,33 @@
                                {% if no_catalogs or ("seasonal" in user_catalogs) %}checked{% endif %}>
                     </label>
                 </div>
+            </div>
+        </div>
+
+        <!-- Library Sync -->
+        <div class="card bg-dark text-white border-0 mb-4 shadow-sm">
+            <div class="card-body px-4 py-3 rounded-3 border border-secondary bg-gradient"
+                 style="background: linear-gradient(145deg, #1a1a1a, #121212);">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-semibold text-success m-0">Library Sync</h5>
+                    <small class="text-muted fst-italic">What library actions do on MAL</small>
+                </div>
+
+                {% set library_actions = [
+                    ("library_on_watched", "Mark watched"),
+                    ("library_on_unwatched", "Mark unwatched"),
+                ] %}
+                {% for setting, label in library_actions %}
+                    <label for="{{ setting }}">{{ label }}:</label>
+                    <select id="{{ setting }}" name="{{ setting }}"
+                            class="form-control-plaintext bg-dark text-white mb-2">
+                        {% for option_label, value in library_sync_options[setting].items() %}
+                            <option value="{{ value }}" {% if value == library_settings[setting] %}selected{% endif %}>
+                                {{ option_label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                {% endfor %}
             </div>
         </div>
 

@@ -13,6 +13,7 @@ from quart import Blueprint
 
 from app.app import get_app
 from app.lib.content_sync import determine_watch_dates, handle_content_id
+from app.lib.library_settings import resolve_library_settings
 from app.lib.metadata import parse_query_params
 
 from ..services.db import get_valid_user
@@ -88,9 +89,19 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
         return await respond_with({"success": False})
 
 
-def _is_enabled(action: str, _user: dict) -> bool:
+# The user setting that controls each action. "none" turns the action off.
+_ACTION_SETTINGS = {
+    "watched": "library_on_watched",
+    "unwatched": "library_on_unwatched",
+}
+
+
+def _is_enabled(action: str, user: dict) -> bool:
     """Whether the action should write to MAL. Removal never does (yet)."""
-    return action != "libraryRemove"
+    if action == "libraryRemove":
+        return False
+    setting = _ACTION_SETTINGS.get(action)
+    return setting is None or resolve_library_settings(user)[setting] != "none"
 
 
 async def _on_library_add(event: LibraryEvent) -> bool:

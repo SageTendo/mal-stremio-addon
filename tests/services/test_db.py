@@ -307,3 +307,51 @@ def test_invalid_mal_session_expired(mock_get_user):
     user, error = get_valid_user("123")
     assert error == "MAL session expired. Please refresh or login again."
     assert not user
+
+
+# ── Library sync settings ─────────────────────────────────────────────────────
+
+_LIBRARY_SETTINGS = {
+    "library_on_watched": "none",
+    "library_on_unwatched": "none",
+}
+
+
+def test_backend_round_trips_library_settings(backend):
+    assert backend.store_user({"id": "123", **_LIBRARY_SETTINGS}) is True
+
+    stored = backend.get_user("123")
+    for field, value in _LIBRARY_SETTINGS.items():
+        assert stored[field] == value, field
+
+
+def test_backend_token_refresh_keeps_library_settings(backend):
+    backend.store_user({"id": "123", "access_token": "old", **_LIBRARY_SETTINGS})
+
+    # Same shape as the token-only update stored by the /refresh route
+    assert backend.store_user(
+        {
+            "id": "123",
+            "access_token": "new",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600,
+            "last_updated": datetime.datetime.utcnow(),
+        }
+    )
+
+    stored = backend.get_user("123")
+    assert stored["access_token"] == "new"
+    for field, value in _LIBRARY_SETTINGS.items():
+        assert stored[field] == value, field
+
+
+def test_sqlite_migration_adds_library_settings_as_null(legacy_db_path):
+    for field in _LIBRARY_SETTINGS:
+        assert field not in _user_table_columns(legacy_db_path)
+
+    backend = _open_backend(legacy_db_path)
+
+    user = backend.get_user("123")
+    for field in _LIBRARY_SETTINGS:
+        assert field in _user_table_columns(legacy_db_path)
+        assert user[field] is None, field

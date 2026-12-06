@@ -93,3 +93,15 @@ SEASONAL_SORT_OPTIONS = {
     "Score": "anime_score",
     "Popularity": "anime_num_list_users",
 }
+
+# Library sync: what each Stremio library action does on MAL. Every setting is
+# stored as one of its option values; "none" means "do nothing" and is never
+# stored as null (null/missing means "never set, use the default").
+LIBRARY_SYNC_OPTIONS = {
+    "library_on_watched": {"Do nothing": "none", "Sync progress": "sync"},
+    "library_on_unwatched": {"Do nothing": "none", "Roll back progress": "rollback"},
+}
+LIBRARY_SYNC_DEFAULTS = {
+    "library_on_watched": "sync",
+    "library_on_unwatched": "rollback",
+}
