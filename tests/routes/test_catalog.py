@@ -7,6 +7,7 @@ import pytest_asyncio
 
 from app.factory import create_app
 from app.services.mal_service import MalService
+import config
 from config import MAL_ID_PREFIX
 from run import app
 
@@ -105,3 +106,34 @@ async def test_genre_filtering(client):
     response_data = await response.json
     assert len(response_data["metas"]) > 0
     _meta_asserts(response_data)
+
+
+@pytest.mark.asyncio
+async def test_seasonal_catalog_uses_default_sort_when_stored_sort_is_null(
+    test_app, client
+):
+    """Users from before the sort_seasonal column existed have it stored as NULL."""
+    user = {"uid": "123", "access_token": "token", "sort_seasonal": None}
+    test_app.mal.get_seasonal_anime_list = AsyncMock(return_value=[])
+
+    with patch("app.routes.catalog.get_valid_user", return_value=(user, None)):
+        response = await client.get("123/catalog/anime/seasonal.json")
+
+    assert response.status_code == 200
+    sort = test_app.mal.get_seasonal_anime_list.call_args.kwargs["sort"]
+    assert sort == config.DEFAULT_SEASONAL_SORT_OPTION
+
+
+@pytest.mark.asyncio
+async def test_watchlist_catalog_uses_default_sort_when_stored_sort_is_null(
+    test_app, client
+):
+    user = {"uid": "123", "access_token": "token", "sort_watchlist": None}
+    test_app.mal.get_user_anime_list = AsyncMock(return_value=[])
+
+    with patch("app.routes.catalog.get_valid_user", return_value=(user, None)):
+        response = await client.get("123/catalog/anime/watching.json")
+
+    assert response.status_code == 200
+    sort = test_app.mal.get_user_anime_list.call_args.kwargs["sort"]
+    assert sort == config.DEFAULT_SORT_OPTION
