@@ -1,5 +1,5 @@
 import urllib.parse
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -542,3 +542,90 @@ async def test_unwatched_default_rolls_back_progress(
     _, kwargs = mal_mocks["update_watch_status"].call_args
     assert kwargs["episode"] == 4
     assert kwargs["status"] == "watching"
+
+
+# ----- Library sync config: add to library -----
+
+
+@pytest.fixture
+def resolves_to_mal():
+    with patch(
+        "app.routes.library.handle_content_id",
+        new_callable=AsyncMock,
+        return_value=("12345", 1),
+    ) as mock_id:
+        yield mock_id
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_add_none_makes_no_mal_calls(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    user = VALID_USER | {"library_on_add": "none"}
+
+    data = await _library_event(client, mock_user, user, action="libraryAdd")
+
+    assert data["success"] is True
+    _assert_no_mal_calls(mal_mocks)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "setting, expected_start_date",
+    [("plan_to_watch", ""), ("watching", "today")],
+)
+@patch("app.routes.library.get_valid_user")
+async def test_add_unlisted_anime_with_chosen_status(
+    mock_user, setting, expected_start_date, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("")  # not listed
+    user = VALID_USER | {"library_on_add": setting}
+
+    data = await _library_event(client, mock_user, user, action="libraryAdd")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["status"] == setting
+    assert kwargs["episode"] == 0
+    if expected_start_date == "today":
+        assert kwargs["start_date"] == date.today().strftime("%Y-%m-%d")
+    else:
+        assert not kwargs.get("start_date")
+    assert not kwargs.get("finish_date")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("setting", ["plan_to_watch", "watching"])
+@pytest.mark.parametrize(
+    "status", ["watching", "plan_to_watch", "completed", "on_hold", "dropped"]
+)
+@patch("app.routes.library.get_valid_user")
+async def test_add_already_listed_anime_makes_no_write(
+    mock_user, setting, status, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime(status)
+    user = VALID_USER | {"library_on_add": setting}
+
+    data = await _library_event(client, mock_user, user, action="libraryAdd")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", _DEFAULT_LIKE_VALUES)
+@patch("app.routes.library.get_valid_user")
+async def test_add_default_adds_as_plan_to_watch(
+    mock_user, value, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("")
+    user = _with_setting("library_on_add", value, "plan_to_watch")
+
+    data = await _library_event(client, mock_user, user, action="libraryAdd")
+
+    assert data["success"] is True
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["status"] == "plan_to_watch"
+    assert not kwargs.get("start_date")

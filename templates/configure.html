@@ -155,6 +155,9 @@
                     <div class="accordion-body small">
                         Choose what each Stremio library action does on your MAL list:
                         <ul class="ms-3 mb-1">
+                            <li><b>Add to library:</b> adding an anime to your Stremio library puts it on your MAL
+                                list as Plan to Watch, or as Watching with today's start date, or does nothing.
+                                Adding never changes an anime that is already on your MAL list.</li>
                             <li><b>Mark watched:</b> marking episodes or a whole series watched in Stremio updates
                                 your MAL progress, or does nothing.</li>
                             <li><b>Mark unwatched:</b> marking episodes or a whole series unwatched in Stremio rolls
@@ -282,6 +285,7 @@
                 </div>
 
                 {% set library_actions = [
+                    ("library_on_add", "Add to library"),
                     ("library_on_watched", "Mark watched"),
                     ("library_on_unwatched", "Mark unwatched"),
                 ] %}

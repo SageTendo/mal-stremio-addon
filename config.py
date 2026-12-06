@@ -98,10 +98,16 @@ SEASONAL_SORT_OPTIONS = {
 # stored as one of its option values; "none" means "do nothing" and is never
 # stored as null (null/missing means "never set, use the default").
 LIBRARY_SYNC_OPTIONS = {
+    "library_on_add": {
+        "Do nothing": "none",
+        "Plan to Watch": "plan_to_watch",
+        "Watching": "watching",
+    },
     "library_on_watched": {"Do nothing": "none", "Sync progress": "sync"},
     "library_on_unwatched": {"Do nothing": "none", "Roll back progress": "rollback"},
 }
 LIBRARY_SYNC_DEFAULTS = {
+    "library_on_add": "plan_to_watch",
     "library_on_watched": "sync",
     "library_on_unwatched": "rollback",
 }

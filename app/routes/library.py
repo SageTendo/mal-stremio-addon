@@ -1,8 +1,11 @@
 import urllib.parse
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import date
+from typing import cast
 
 from mal import (
+    USER_ANIME_STATUS,
     BadRequestError,
     ForbiddenError,
     HTTPError,
@@ -27,7 +30,7 @@ library_bp = Blueprint("library", __name__)
 class LibraryEvent:
     """A resolved Stremio library event, ready for an action handler."""
 
-    user: dict
+    settings: dict[str, str]
     token: str
     mal_id: str
     episode: int
@@ -62,8 +65,9 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
     if error:
         return await respond_with({"success": False})
 
+    settings = resolve_library_settings(user)
     handler = _HANDLERS.get(action)
-    if handler is None or not _is_enabled(action, user):
+    if handler is None or not _is_enabled(action, settings):
         return await respond_with({"success": True})
 
     try:
@@ -73,7 +77,7 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
             return await respond_with({"success": False})
 
         event = LibraryEvent(
-            user=user,
+            settings=settings,
             token=user.get("access_token", ""),
             mal_id=mal_id,
             episode=episode,
@@ -91,26 +95,38 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
 
 # The user setting that controls each action. "none" turns the action off.
 _ACTION_SETTINGS = {
+    "libraryAdd": "library_on_add",
     "watched": "library_on_watched",
     "unwatched": "library_on_unwatched",
 }
 
 
-def _is_enabled(action: str, user: dict) -> bool:
+def _is_enabled(action: str, settings: dict[str, str]) -> bool:
     """Whether the action should write to MAL. Removal never does (yet)."""
     if action == "libraryRemove":
         return False
     setting = _ACTION_SETTINGS.get(action)
-    return setting is None or resolve_library_settings(user)[setting] != "none"
+    return setting is None or settings[setting] != "none"
 
 
 async def _on_library_add(event: LibraryEvent) -> bool:
-    """Add the anime to MAL as plan_to_watch, unless it's already listed."""
+    """
+    Add the anime to MAL with the user's chosen status, unless it's already
+    listed. Watching starts today; Plan to Watch sets no dates.
+    """
     anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
-    if not anime.my_list_status:
-        await event.mal.update_watch_status(
-            token=event.token, anime_id=event.mal_id, episode=0, status="plan_to_watch"
-        )
+    if anime.my_list_status:
+        return True
+
+    status = cast(USER_ANIME_STATUS, event.settings["library_on_add"])
+    start_date = date.today().strftime("%Y-%m-%d") if status == "watching" else ""
+    await event.mal.update_watch_status(
+        token=event.token,
+        anime_id=event.mal_id,
+        episode=0,
+        status=status,
+        start_date=start_date,
+    )
     return True
 
 

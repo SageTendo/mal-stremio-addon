@@ -26,6 +26,7 @@ class _SQLiteBackend(DBBackend):
         "sort_seasonal": "TEXT",
         "track_unlisted_anime": "INTEGER",
         "nsfw_enabled": "INTEGER",
+        "library_on_add": "TEXT",
         "library_on_watched": "TEXT",
         "library_on_unwatched": "TEXT",
     }

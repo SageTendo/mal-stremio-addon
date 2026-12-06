@@ -42,44 +42,65 @@ def _stored(mock_store) -> dict:
     return mock_store.call_args[0][0]
 
 
+# Allowed values and defaults from the spec, kept independent of config.py so a
+# wrong config value fails these tests instead of passing by construction.
+SPEC_SETTINGS = {
+    "library_on_add": (["none", "plan_to_watch", "watching"], "plan_to_watch"),
+    "library_on_watched": (["none", "sync"], "sync"),
+    "library_on_unwatched": (["none", "rollback"], "rollback"),
+}
+SPEC_DEFAULTS = {setting: default for setting, (_, default) in SPEC_SETTINGS.items()}
+VALID_CHOICES = [
+    (setting, value)
+    for setting, (values, _) in SPEC_SETTINGS.items()
+    for value in values
+]
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "watched, unwatched",
-    [("none", "none"), ("sync", "rollback"), ("none", "rollback"), ("sync", "none")],
-)
-async def test_post_saves_valid_watched_unwatched_settings(
-    watched, unwatched, db_user, logged_in
-):
+@pytest.mark.parametrize("setting, value", VALID_CHOICES)
+async def test_post_saves_valid_setting(setting, value, db_user, logged_in):
     _, mock_store = db_user
 
-    await _post_configure(
-        logged_in,
-        {"library_on_watched": watched, "library_on_unwatched": unwatched},
-    )
+    await _post_configure(logged_in, {setting: value})
 
     stored = _stored(mock_store)
-    assert stored["library_on_watched"] == watched
-    assert stored["library_on_unwatched"] == unwatched
+    assert stored[setting] == value
+    # "Do nothing" is the literal string "none", never null or missing
+    assert isinstance(stored[setting], str)
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "form",
-    [
-        {},
-        {"library_on_watched": "", "library_on_unwatched": ""},
-        {"library_on_watched": "rollback", "library_on_unwatched": "sync"},
-        {"library_on_watched": "None", "library_on_unwatched": "null"},
-    ],
-)
-async def test_post_missing_or_invalid_settings_save_defaults(form, db_user, logged_in):
+@pytest.mark.parametrize("bad_value", [None, "", "None", "null", "bogus"])
+async def test_post_missing_or_invalid_settings_save_defaults(
+    bad_value, db_user, logged_in
+):
     _, mock_store = db_user
+    form = {} if bad_value is None else dict.fromkeys(SPEC_SETTINGS, bad_value)
 
     await _post_configure(logged_in, form)
 
     stored = _stored(mock_store)
-    assert stored["library_on_watched"] == "sync"
-    assert stored["library_on_unwatched"] == "rollback"
+    for setting, default in SPEC_DEFAULTS.items():
+        assert stored[setting] == default, setting
+
+
+@pytest.mark.asyncio
+async def test_post_rejects_values_from_other_settings(db_user, logged_in):
+    _, mock_store = db_user
+
+    await _post_configure(
+        logged_in,
+        {
+            "library_on_add": "sync",
+            "library_on_watched": "rollback",
+            "library_on_unwatched": "watching",
+        },
+    )
+
+    stored = _stored(mock_store)
+    for setting, default in SPEC_DEFAULTS.items():
+        assert stored[setting] == default, setting
 
 
 def _selected_option(html: str, select_name: str) -> str:
@@ -94,39 +115,31 @@ def _selected_option(html: str, select_name: str) -> str:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "stored, expected",
-    [
-        (
-            {"library_on_watched": "none", "library_on_unwatched": "none"},
-            ("none", "none"),
-        ),
-        (
-            {"library_on_watched": "sync", "library_on_unwatched": "rollback"},
-            ("sync", "rollback"),
-        ),
-        ({}, ("sync", "rollback")),
-        (
-            {"library_on_watched": None, "library_on_unwatched": None},
-            ("sync", "rollback"),
-        ),
-        (
-            {"library_on_watched": "bogus", "library_on_unwatched": "bogus"},
-            ("sync", "rollback"),
-        ),
-    ],
-)
-async def test_get_preselects_saved_or_default_settings(
-    stored, expected, db_user, logged_in
-):
+@pytest.mark.parametrize("setting, value", VALID_CHOICES)
+async def test_get_preselects_saved_setting(setting, value, db_user, logged_in):
     user, _ = db_user
-    user |= stored
+    user[setting] = value
 
     response = await logged_in.get("/configure")
     html = await response.get_data(as_text=True)
 
-    assert _selected_option(html, "library_on_watched") == expected[0]
-    assert _selected_option(html, "library_on_unwatched") == expected[1]
+    assert _selected_option(html, setting) == value
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("stored_value", ["missing", None, "bogus"])
+async def test_get_preselects_default_for_unset_settings(
+    stored_value, db_user, logged_in
+):
+    user, _ = db_user
+    if stored_value != "missing":
+        user |= dict.fromkeys(SPEC_SETTINGS, stored_value)
+
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    for setting, default in SPEC_DEFAULTS.items():
+        assert _selected_option(html, setting) == default, setting
 
 
 @pytest.mark.asyncio
@@ -137,3 +150,4 @@ async def test_get_explains_library_sync(db_user, logged_in):
     assert "Library Sync" in html
     assert "applies only to playback sync" in html
     assert "only work in Stremio apps that send library events" in html
+    assert "Adding never changes an anime that is already on your MAL list" in html

@@ -144,9 +144,7 @@ async def test_catalog_filtering_invalid_catalog(mock_user, client):
         },
     ],
 )
-async def test_configured_manifest_always_declares_library_resource(
-    settings, client
-):
+async def test_configured_manifest_always_declares_library_resource(settings, client):
     with patch("app.routes.manifest.get_user", return_value={"uid": "123", **settings}):
         response = await client.get("/123/manifest.json")
 
