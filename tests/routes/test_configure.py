@@ -46,6 +46,7 @@ def _stored(mock_store) -> dict:
 # wrong config value fails these tests instead of passing by construction.
 SPEC_SETTINGS = {
     "library_on_add": (["none", "plan_to_watch", "watching"], "plan_to_watch"),
+    "library_on_remove": (["none", "completed", "dropped", "on_hold"], "none"),
     "library_on_watched": (["none", "sync"], "sync"),
     "library_on_unwatched": (["none", "rollback"], "rollback"),
 }
@@ -93,6 +94,7 @@ async def test_post_rejects_values_from_other_settings(db_user, logged_in):
         logged_in,
         {
             "library_on_add": "sync",
+            "library_on_remove": "watching",
             "library_on_watched": "rollback",
             "library_on_unwatched": "watching",
         },
@@ -151,3 +153,5 @@ async def test_get_explains_library_sync(db_user, logged_in):
     assert "applies only to playback sync" in html
     assert "only work in Stremio apps that send library events" in html
     assert "Adding never changes an anime that is already on your MAL list" in html
+    assert "Completed entries are never changed" in html
+    assert "Removing never adds an anime to your MAL list" in html

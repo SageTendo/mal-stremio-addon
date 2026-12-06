@@ -158,6 +158,11 @@
                             <li><b>Add to library:</b> adding an anime to your Stremio library puts it on your MAL
                                 list as Plan to Watch, or as Watching with today's start date, or does nothing.
                                 Adding never changes an anime that is already on your MAL list.</li>
+                            <li><b>Remove from library:</b> removing an anime from your Stremio library marks it
+                                Completed, Dropped or On Hold on MAL, or does nothing. Dropped and On Hold change only
+                                the status, keeping your episodes watched, score and dates. Completed sets every episode
+                                watched, like marking the whole series watched. Completed entries are never changed,
+                                whatever this setting is. Removing never adds an anime to your MAL list.</li>
                             <li><b>Mark watched:</b> marking episodes or a whole series watched in Stremio updates
                                 your MAL progress, or does nothing.</li>
                             <li><b>Mark unwatched:</b> marking episodes or a whole series unwatched in Stremio rolls
@@ -286,6 +291,7 @@
 
                 {% set library_actions = [
                     ("library_on_add", "Add to library"),
+                    ("library_on_remove", "Remove from library"),
                     ("library_on_watched", "Mark watched"),
                     ("library_on_unwatched", "Mark unwatched"),
                 ] %}

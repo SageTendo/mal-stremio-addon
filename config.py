@@ -103,11 +103,18 @@ LIBRARY_SYNC_OPTIONS = {
         "Plan to Watch": "plan_to_watch",
         "Watching": "watching",
     },
+    "library_on_remove": {
+        "Do nothing": "none",
+        "Completed": "completed",
+        "Dropped": "dropped",
+        "On Hold": "on_hold",
+    },
     "library_on_watched": {"Do nothing": "none", "Sync progress": "sync"},
     "library_on_unwatched": {"Do nothing": "none", "Roll back progress": "rollback"},
 }
 LIBRARY_SYNC_DEFAULTS = {
     "library_on_add": "plan_to_watch",
+    "library_on_remove": "none",
     "library_on_watched": "sync",
     "library_on_unwatched": "rollback",
 }

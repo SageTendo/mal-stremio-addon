@@ -6,6 +6,7 @@ from typing import cast
 
 from mal import (
     USER_ANIME_STATUS,
+    Anime,
     BadRequestError,
     ForbiddenError,
     HTTPError,
@@ -41,6 +42,9 @@ class LibraryEvent:
 # A handler writes the action to MAL and returns whether it succeeded
 LibraryHandler = Callable[[LibraryEvent], Awaitable[bool]]
 
+# MAL statuses a library removal can set
+_REMOVE_STATUSES = frozenset({"dropped", "on_hold"})
+
 
 @library_bp.route(
     "/<user_id>/library/<string:_meta_type>/<string:meta_id>.json",
@@ -66,8 +70,11 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
         return await respond_with({"success": False})
 
     settings = resolve_library_settings(user)
-    handler = _HANDLERS.get(action)
-    if handler is None or not _is_enabled(action, settings):
+    if action not in _ACTIONS:
+        return await respond_with({"success": True})
+
+    setting, handler = _ACTIONS[action]
+    if settings[setting] == "none":
         return await respond_with({"success": True})
 
     try:
@@ -93,22 +100,6 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
         return await respond_with({"success": False})
 
 
-# The user setting that controls each action. "none" turns the action off.
-_ACTION_SETTINGS = {
-    "libraryAdd": "library_on_add",
-    "watched": "library_on_watched",
-    "unwatched": "library_on_unwatched",
-}
-
-
-def _is_enabled(action: str, settings: dict[str, str]) -> bool:
-    """Whether the action should write to MAL. Removal never does (yet)."""
-    if action == "libraryRemove":
-        return False
-    setting = _ACTION_SETTINGS.get(action)
-    return setting is None or settings[setting] != "none"
-
-
 async def _on_library_add(event: LibraryEvent) -> bool:
     """
     Add the anime to MAL with the user's chosen status, unless it's already
@@ -130,8 +121,28 @@ async def _on_library_add(event: LibraryEvent) -> bool:
     return True
 
 
-async def _on_library_remove(_event: LibraryEvent) -> bool:
-    """Removing from the library leaves MAL unchanged."""
+async def _on_library_remove(event: LibraryEvent) -> bool:
+    """
+    Apply the user's remove option to the anime's MAL entry. Dropped and On
+    Hold change only the status, keeping episodes watched, score and dates;
+    Completed works like marking the whole series watched.
+    """
+    anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
+    list_status = anime.my_list_status
+    if not list_status or list_status.status == "completed":
+        # Never create an entry, and never touch a completed one
+        return True
+
+    option = event.settings["library_on_remove"]
+    if option == "completed":
+        return await _mark_completed(event, anime)
+    if option in _REMOVE_STATUSES:
+        await event.mal.update_watch_status(
+            token=event.token,
+            anime_id=event.mal_id,
+            episode=list_status.num_episodes_watched,
+            status=cast(USER_ANIME_STATUS, option),
+        )
     return True
 
 
@@ -145,7 +156,8 @@ async def _on_watched(event: LibraryEvent) -> bool:
             sync_unlisted=True,
         )
         return True
-    return await _mark_completed(event)
+    anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
+    return await _mark_completed(event, anime)
 
 
 async def _on_unwatched(event: LibraryEvent) -> bool:
@@ -160,9 +172,8 @@ async def _on_unwatched(event: LibraryEvent) -> bool:
     return True
 
 
-async def _mark_completed(event: LibraryEvent) -> bool:
+async def _mark_completed(event: LibraryEvent, anime: Anime) -> bool:
     """Mark every episode watched, with start/finish dates if not already set."""
-    anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
     total_episodes = anime.num_episodes
     if not total_episodes:
         # Unknown length (e.g. still airing): can't honestly complete
@@ -182,11 +193,12 @@ async def _mark_completed(event: LibraryEvent) -> bool:
     return True
 
 
-_HANDLERS: dict[str, LibraryHandler] = {
-    "libraryAdd": _on_library_add,
-    "libraryRemove": _on_library_remove,
-    "watched": _on_watched,
-    "unwatched": _on_unwatched,
+# Each action's controlling user setting ("none" turns it off) and handler
+_ACTIONS: dict[str, tuple[str, LibraryHandler]] = {
+    "libraryAdd": ("library_on_add", _on_library_add),
+    "libraryRemove": ("library_on_remove", _on_library_remove),
+    "watched": ("library_on_watched", _on_watched),
+    "unwatched": ("library_on_unwatched", _on_unwatched),
 }
 
 

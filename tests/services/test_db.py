@@ -313,6 +313,7 @@ def test_invalid_mal_session_expired(mock_get_user):
 
 _LIBRARY_SETTINGS = {
     "library_on_add": "none",
+    "library_on_remove": "dropped",
     "library_on_watched": "none",
     "library_on_unwatched": "none",
 }

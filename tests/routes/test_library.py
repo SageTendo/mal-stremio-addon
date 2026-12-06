@@ -16,8 +16,12 @@ VALID_USER = {
 }
 
 
-def _make_anime(status: str = "", num_episodes: int | None = 12) -> Anime:
-    my_list_status = {"status": status, "num_episodes_watched": 0} if status else None
+def _make_anime(
+    status: str = "", num_episodes: int | None = 12, watched: int = 0
+) -> Anime:
+    my_list_status = (
+        {"status": status, "num_episodes_watched": watched} if status else None
+    )
     return Anime(
         {
             "id": "12345",
@@ -629,3 +633,108 @@ async def test_add_default_adds_as_plan_to_watch(
     _, kwargs = mal_mocks["update_watch_status"].call_args
     assert kwargs["status"] == "plan_to_watch"
     assert not kwargs.get("start_date")
+
+
+# ----- Library sync config: remove from library -----
+
+_LISTED_NOT_COMPLETED = ["watching", "plan_to_watch", "on_hold", "dropped"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("setting", ["dropped", "on_hold"])
+@pytest.mark.parametrize("current_status", _LISTED_NOT_COMPLETED)
+@patch("app.routes.library.get_valid_user")
+async def test_remove_changes_only_status(
+    mock_user, setting, current_status, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime(
+        current_status, num_episodes=24, watched=7
+    )
+    user = VALID_USER | {"library_on_remove": setting}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["status"] == setting
+    assert kwargs["episode"] == 7
+    assert not kwargs.get("start_date")
+    assert not kwargs.get("finish_date")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("current_status", _LISTED_NOT_COMPLETED)
+@patch("app.routes.library.get_valid_user")
+async def test_remove_completed_marks_every_episode_watched(
+    mock_user, current_status, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime(
+        current_status, num_episodes=24, watched=7
+    )
+    user = VALID_USER | {"library_on_remove": "completed"}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    today = date.today().strftime("%Y-%m-%d")
+    assert kwargs["status"] == "completed"
+    assert kwargs["episode"] == 24
+    # Same dates as marking the whole series watched: with none set on the
+    # entry, only the finish date is filled in
+    assert not kwargs["start_date"]
+    assert kwargs["finish_date"] == today
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("num_episodes", [0, None])
+@patch("app.routes.library.get_valid_user")
+async def test_remove_completed_unknown_length_makes_no_write(
+    mock_user, num_episodes, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime(
+        "watching", num_episodes=num_episodes, watched=3
+    )
+    user = VALID_USER | {"library_on_remove": "completed"}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is False
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+_REMOVE_OPTIONS = ["completed", "dropped", "on_hold"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("setting", _REMOVE_OPTIONS)
+@pytest.mark.parametrize("current_status", ["", "completed"])
+@patch("app.routes.library.get_valid_user")
+async def test_remove_unlisted_or_completed_entry_makes_no_write(
+    mock_user, setting, current_status, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime(
+        current_status, num_episodes=24, watched=24 if current_status else 0
+    )
+    user = VALID_USER | {"library_on_remove": setting}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", [_MISSING, None, "garbage", "none"])
+@patch("app.routes.library.get_valid_user")
+async def test_remove_default_or_none_makes_no_mal_calls(
+    mock_user, value, mal_mocks, resolves_to_mal, client
+):
+    user = _with_setting("library_on_remove", value, "none")
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is True
+    _assert_no_mal_calls(mal_mocks)
