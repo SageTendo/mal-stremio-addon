@@ -598,8 +598,8 @@ wheels = [
 
 [[package]]
 name = "mal-py"
-version = "0.1.0"
-source = { git = "https://github.com/SageTendo/mal.py.git#da821c22f4f3cb731afc5c2a8c2324eb2dc8040e" }
+version = "0.2.0"
+source = { git = "https://github.com/SageTendo/mal.py.git#b5e80c38bc6335b3d4b3e2c506327773422d7fcb" }
 dependencies = [
     { name = "aiohttp" },
 ]

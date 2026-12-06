@@ -190,6 +190,18 @@ class MalService:
             finish_date=finish_date,
         )
 
+    async def delete_watch_status(self, *, token: str, anime_id: str) -> bool:
+        """
+        Delete an anime from the user's MAL list
+        :param token: The user's access token
+        :param anime_id: The ID of the anime
+        :return: True if the entry was deleted, False if it wasn't on the list
+        """
+        if not self._client:
+            raise RuntimeError("MAL client not initialized")
+
+        return await self._client.delete_watch_status(token=token, anime_id=anime_id)
+
     async def sync_anime_status(
         self,
         *,
