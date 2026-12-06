@@ -425,6 +425,7 @@
             const select = document.getElementById("library_on_remove");
             const modalElement = document.getElementById("confirmDeleteModal");
             const modal = new bootstrap.Modal(modalElement);
+            const confirmButton = document.getElementById("confirmDeleteButton");
             let previousValue = select.value;
             let confirmed = false;
 
@@ -434,10 +435,17 @@
                     return;
                 }
                 confirmed = false;
+                // Bootstrap ignores hide() mid-transition, so only allow
+                // confirming once the dialog is fully shown
+                confirmButton.disabled = true;
                 modal.show();
             });
 
-            document.getElementById("confirmDeleteButton").addEventListener("click", () => {
+            modalElement.addEventListener("shown.bs.modal", () => {
+                confirmButton.disabled = false;
+            });
+
+            confirmButton.addEventListener("click", () => {
                 confirmed = true;
                 previousValue = "delete";
                 modal.hide();

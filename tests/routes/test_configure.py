@@ -156,7 +156,7 @@ async def test_get_explains_library_sync(db_user, logged_in):
     assert "applies only to playback sync" in html
     assert "only work in Stremio apps that send library events" in html
     assert "Adding never changes an anime that is already on your MAL list" in html
-    assert "Completed entries are never changed" in html
+    assert "Completed entries are never changed or deleted" in html
     assert "Removing never adds an anime to your MAL list" in html
 
 
@@ -168,4 +168,3 @@ async def test_get_has_delete_confirmation_dialog(db_user, logged_in):
     assert 'id="confirmDeleteModal"' in html
     assert "deleted from MyAnimeList permanently, including its score and dates" in html
     assert "Completed entries are never deleted" in html
-    assert "Completed entries are never changed or deleted" in html
