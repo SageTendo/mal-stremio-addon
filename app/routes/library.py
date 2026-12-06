@@ -69,10 +69,10 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
     if error:
         return await respond_with({"success": False})
 
-    settings = resolve_library_settings(user)
     if action not in _ACTIONS:
         return await respond_with({"success": True})
 
+    settings = resolve_library_settings(user)
     setting, handler = _ACTIONS[action]
     if settings[setting] == "none":
         return await respond_with({"success": True})

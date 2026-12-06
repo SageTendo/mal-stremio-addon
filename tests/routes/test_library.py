@@ -456,6 +456,17 @@ def mal_mocks():
         p.stop()
 
 
+@pytest.fixture
+def resolves_to_mal():
+    """Resolve any content ID to MAL ID 12345, episode 1 (override per test)."""
+    with patch(
+        "app.routes.library.handle_content_id",
+        new_callable=AsyncMock,
+        return_value=("12345", 1),
+    ) as mock_id:
+        yield mock_id
+
+
 def _assert_no_mal_calls(mal_mocks):
     for name, mock in mal_mocks.items():
         assert not mock.called, f"{name} was called"
@@ -503,19 +514,16 @@ def _with_setting(setting: str, value, default: str) -> dict:
 @pytest.mark.parametrize("value", _DEFAULT_LIKE_VALUES)
 @patch("app.routes.library.get_valid_user")
 async def test_watched_default_syncs_progress_ignoring_track_unlisted(
-    mock_user, value, mal_mocks, client
+    mock_user, value, mal_mocks, resolves_to_mal, client
 ):
     user = _with_setting("library_on_watched", value, "sync")
     assert user["track_unlisted_anime"] is False
 
-    with patch(
-        "app.routes.library.handle_content_id",
-        new_callable=AsyncMock,
-        return_value=("12345", 5),
-    ):
-        data = await _library_event(
-            client, mock_user, user, action="watched", videoId="mal:12345:5"
-        )
+    resolves_to_mal.return_value = ("12345", 5)
+
+    data = await _library_event(
+        client, mock_user, user, action="watched", videoId="mal:12345:5"
+    )
 
     assert data["success"] is True
     mal_mocks["sync_anime_status"].assert_called_once()
@@ -528,18 +536,15 @@ async def test_watched_default_syncs_progress_ignoring_track_unlisted(
 @pytest.mark.parametrize("value", _DEFAULT_LIKE_VALUES)
 @patch("app.routes.library.get_valid_user")
 async def test_unwatched_default_rolls_back_progress(
-    mock_user, value, mal_mocks, client
+    mock_user, value, mal_mocks, resolves_to_mal, client
 ):
     user = _with_setting("library_on_unwatched", value, "rollback")
 
-    with patch(
-        "app.routes.library.handle_content_id",
-        new_callable=AsyncMock,
-        return_value=("12345", 5),
-    ):
-        data = await _library_event(
-            client, mock_user, user, action="unwatched", videoId="mal:12345:5"
-        )
+    resolves_to_mal.return_value = ("12345", 5)
+
+    data = await _library_event(
+        client, mock_user, user, action="unwatched", videoId="mal:12345:5"
+    )
 
     assert data["success"] is True
     mal_mocks["update_watch_status"].assert_called_once()
@@ -549,16 +554,6 @@ async def test_unwatched_default_rolls_back_progress(
 
 
 # ----- Library sync config: add to library -----
-
-
-@pytest.fixture
-def resolves_to_mal():
-    with patch(
-        "app.routes.library.handle_content_id",
-        new_callable=AsyncMock,
-        return_value=("12345", 1),
-    ) as mock_id:
-        yield mock_id
 
 
 @pytest.mark.asyncio
