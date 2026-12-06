@@ -1,23 +1,22 @@
 import urllib.parse
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
-from mal import Anime
 import pytest
+from mal import Anime
 
 from app.lib.content_sync import UpdateStatus
-
 
 VALID_USER = {
     "access_token": "test_token",
     "refresh_token": "test_refresh",
     "expires_in": 9999999,
-    "last_updated": datetime.utcnow(),
+    "last_updated": datetime.now(timezone.utc).replace(tzinfo=None),
     "track_unlisted_anime": False,
 }
 
 
-def _make_anime(status: str = "", num_episodes: int = 12) -> Anime:
+def _make_anime(status: str = "", num_episodes: int | None = 12) -> Anime:
     my_list_status = {"status": status, "num_episodes_watched": 0} if status else None
     return Anime(
         {
@@ -38,7 +37,9 @@ def _extras(**kwargs) -> str:
 
 
 @pytest.mark.asyncio
-async def test_no_extras_returns_success(client):
+@patch("app.routes.library.get_valid_user")
+async def test_no_extras_returns_success(mock_user, client):
+    mock_user.return_value = (VALID_USER, None)
     response = await client.get("123/library/anime/mal:12345.json")
     assert response.status_code == 200
     data = await response.json
@@ -46,7 +47,9 @@ async def test_no_extras_returns_success(client):
 
 
 @pytest.mark.asyncio
-async def test_unknown_action_returns_success(client):
+@patch("app.routes.library.get_valid_user")
+async def test_unknown_action_returns_success(mock_user, client):
+    mock_user.return_value = (VALID_USER, None)
     extras = _extras(action="unknownAction")
     response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
     assert response.status_code == 200
@@ -54,12 +57,40 @@ async def test_unknown_action_returns_success(client):
     assert data["success"] is True
 
 
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_invalid_user_returns_failure_for_any_action(mock_user, client):
+    mock_user.return_value = ({}, "No user found. Please re-login to MyAnimeList.")
+
+    extras = _extras(action="unknownAction")
+    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
+    assert response.status_code == 200
+    data = await response.json
+    assert data["success"] is False
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+@patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
+async def test_invalid_user_skips_content_lookup(mock_id, mock_user, client):
+    mock_user.return_value = ({}, "No user found. Please re-login to MyAnimeList.")
+
+    extras = _extras(action="watched", videoId="mal:12345:5")
+    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
+    assert response.status_code == 200
+    data = await response.json
+    assert data["success"] is False
+    mock_id.assert_not_called()
+
+
 # ----- Issue 02: libraryAdd and libraryRemove -----
 
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_library_add_unlisted_calls_plan_to_watch(
@@ -82,7 +113,9 @@ async def test_library_add_unlisted_calls_plan_to_watch(
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_library_add_already_listed_skips_write(
@@ -101,12 +134,17 @@ async def test_library_add_already_listed_skips_write(
 
 
 @pytest.mark.asyncio
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch("app.routes.library.get_valid_user")
+@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_library_remove_makes_no_mal_calls(
-    mock_id, mock_details, mock_update, client
+    mock_id, mock_details, mock_update, mock_sync, mock_user, client
 ):
+    mock_user.return_value = (VALID_USER, None)
     extras = _extras(action="libraryRemove")
     response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
     assert response.status_code == 200
@@ -115,12 +153,17 @@ async def test_library_remove_makes_no_mal_calls(
     mock_id.assert_not_called()
     mock_details.assert_not_called()
     mock_update.assert_not_called()
+    mock_sync.assert_not_called()
 
 
 @pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_library_add_invalid_content_id_returns_failure(mock_id, client):
+async def test_library_add_invalid_content_id_returns_failure(
+    mock_id, mock_user, client
+):
     mock_id.return_value = (None, -1)
+    mock_user.return_value = (VALID_USER, None)
     extras = _extras(action="libraryAdd")
     response = await client.get(f"123/library/anime/invalid:id/{extras}.json")
     assert response.status_code == 200
@@ -146,7 +189,9 @@ async def test_library_add_invalid_user_returns_failure(mock_id, mock_user, clie
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_watched_no_video_id_marks_completed(
@@ -168,10 +213,35 @@ async def test_watched_no_video_id_marks_completed(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("num_episodes", [0, None])
+@patch("app.routes.library.get_valid_user")
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
+@patch("app.services.mal_service.MalService.get_anime_details", new_callable=AsyncMock)
+@patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
+async def test_watched_no_video_id_unknown_episode_count_skips_write(
+    mock_id, mock_details, mock_update, mock_user, num_episodes, client
+):
+    mock_id.return_value = ("12345", 1)
+    mock_user.return_value = (VALID_USER, None)
+    mock_details.return_value = _make_anime("watching", num_episodes=num_episodes)
+
+    extras = _extras(action="watched")
+    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
+    assert response.status_code == 200
+    data = await response.json
+    assert data["success"] is False
+    mock_update.assert_not_called()
+
+
+@pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
 @patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_watched_single_video_id_calls_sync(mock_id, mock_sync, mock_user, client):
+async def test_watched_single_video_id_calls_sync(
+    mock_id, mock_sync, mock_user, client
+):
     mock_id.return_value = ("12345", 5)
     mock_user.return_value = (VALID_USER, None)
     mock_sync.return_value = UpdateStatus.OK
@@ -184,6 +254,7 @@ async def test_watched_single_video_id_calls_sync(mock_id, mock_sync, mock_user,
     mock_sync.assert_called_once()
     _, kwargs = mock_sync.call_args
     assert kwargs["episode"] == 5
+    assert kwargs["sync_unlisted"] is True
 
 
 @pytest.mark.asyncio
@@ -239,7 +310,9 @@ async def test_watched_invalid_user_returns_failure(mock_id, mock_user, client):
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_unwatched_no_video_id_resets_to_plan_to_watch(
     mock_id, mock_update, mock_user, client
@@ -260,7 +333,9 @@ async def test_unwatched_no_video_id_resets_to_plan_to_watch(
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_unwatched_single_video_id_decrements_episode(
     mock_id, mock_update, mock_user, client
@@ -281,7 +356,9 @@ async def test_unwatched_single_video_id_decrements_episode(
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_unwatched_batch_video_ids_uses_first(
     mock_id, mock_update, mock_user, client
@@ -304,7 +381,9 @@ async def test_unwatched_batch_video_ids_uses_first(
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch("app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock)
+@patch(
+    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
+)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
 async def test_unwatched_episode_one_sets_plan_to_watch(
     mock_id, mock_update, mock_user, client
