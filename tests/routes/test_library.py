@@ -1,9 +1,16 @@
 import urllib.parse
-from datetime import date, datetime, timezone
-from unittest.mock import AsyncMock, patch
+from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from mal import Anime
+from mal import (
+    Anime,
+    BadRequestError,
+    ForbiddenError,
+    HTTPError,
+    NotFoundError,
+    UnauthorizedError,
+)
 
 from app.lib.content_sync import UpdateStatus
 
@@ -11,7 +18,7 @@ VALID_USER = {
     "access_token": "test_token",
     "refresh_token": "test_refresh",
     "expires_in": 9999999,
-    "last_updated": datetime.now(timezone.utc).replace(tzinfo=None),
+    "last_updated": datetime.now(UTC).replace(tzinfo=None),
     "track_unlisted_anime": False,
 }
 
@@ -436,7 +443,12 @@ async def test_unwatched_invalid_user_returns_failure(mock_id, mock_user, client
 
 # ----- Library sync config: watched / unwatched toggles -----
 
-_MAL_METHODS = ("get_anime_details", "update_watch_status", "sync_anime_status")
+_MAL_METHODS = (
+    "get_anime_details",
+    "update_watch_status",
+    "sync_anime_status",
+    "delete_watch_status",
+)
 
 
 @pytest.fixture
@@ -451,6 +463,7 @@ def mal_mocks():
     mocks = {name: p.start() for name, p in patchers.items()}
     mocks["get_anime_details"].return_value = _make_anime("watching", num_episodes=12)
     mocks["sync_anime_status"].return_value = UpdateStatus.OK
+    mocks["delete_watch_status"].return_value = True
     yield mocks
     for p in patchers.values():
         p.stop()
@@ -700,7 +713,7 @@ async def test_remove_completed_unknown_length_makes_no_write(
     mal_mocks["update_watch_status"].assert_not_called()
 
 
-_REMOVE_OPTIONS = ["completed", "dropped", "on_hold"]
+_REMOVE_OPTIONS = ["completed", "dropped", "on_hold", "delete"]
 
 
 @pytest.mark.asyncio
@@ -719,6 +732,7 @@ async def test_remove_unlisted_or_completed_entry_makes_no_write(
 
     assert data["success"] is True
     mal_mocks["update_watch_status"].assert_not_called()
+    mal_mocks["delete_watch_status"].assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -733,3 +747,80 @@ async def test_remove_default_or_none_makes_no_mal_calls(
 
     assert data["success"] is True
     _assert_no_mal_calls(mal_mocks)
+
+
+# ----- Library sync config: remove from library → delete from MAL -----
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("current_status", _LISTED_NOT_COMPLETED)
+@patch("app.routes.library.get_valid_user")
+async def test_remove_delete_deletes_mal_entry(
+    mock_user, current_status, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime(
+        current_status, watched=3
+    )
+    user = VALID_USER | {"library_on_remove": "delete"}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is True
+    mal_mocks["delete_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["delete_watch_status"].call_args
+    assert kwargs["anime_id"] == "12345"
+    assert kwargs["token"] == VALID_USER["access_token"]
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+def _mal_error(error_cls, code: int | None = None):
+    response = MagicMock(status=code)
+    if code is None:
+        return error_cls(response, "error")
+    return error_cls(response, "error", code)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "outcome",
+    [False, _mal_error(NotFoundError)],
+    ids=["returns-false", "raises-not-found"],
+)
+@patch("app.routes.library.get_valid_user")
+async def test_remove_delete_already_gone_counts_as_success(
+    mock_user, outcome, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching")
+    if isinstance(outcome, Exception):
+        mal_mocks["delete_watch_status"].side_effect = outcome
+    else:
+        mal_mocks["delete_watch_status"].return_value = outcome
+    user = VALID_USER | {"library_on_remove": "delete"}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        _mal_error(BadRequestError),
+        _mal_error(UnauthorizedError),
+        _mal_error(ForbiddenError),
+        _mal_error(HTTPError, 500),
+    ],
+    ids=["400", "401", "403", "500"],
+)
+@patch("app.routes.library.get_valid_user")
+async def test_remove_delete_other_mal_errors_return_failure(
+    mock_user, error, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching")
+    mal_mocks["delete_watch_status"].side_effect = error
+    user = VALID_USER | {"library_on_remove": "delete"}
+
+    data = await _library_event(client, mock_user, user, action="libraryRemove")
+
+    assert data["success"] is False

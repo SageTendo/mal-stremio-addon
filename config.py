@@ -108,6 +108,7 @@ LIBRARY_SYNC_OPTIONS = {
         "Completed": "completed",
         "Dropped": "dropped",
         "On Hold": "on_hold",
+        "Remove from MAL list": "delete",
     },
     "library_on_watched": {"Do nothing": "none", "Sync progress": "sync"},
     "library_on_unwatched": {"Do nothing": "none", "Roll back progress": "rollback"},

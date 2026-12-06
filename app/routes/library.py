@@ -1,5 +1,6 @@
 import urllib.parse
 from collections.abc import Awaitable, Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import date
 from typing import cast
@@ -125,7 +126,8 @@ async def _on_library_remove(event: LibraryEvent) -> bool:
     """
     Apply the user's remove option to the anime's MAL entry. Dropped and On
     Hold change only the status, keeping episodes watched, score and dates;
-    Completed works like marking the whole series watched.
+    Completed works like marking the whole series watched; delete removes the
+    entry. Anime not on the list and completed entries are never touched.
     """
     anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
     list_status = anime.my_list_status
@@ -136,6 +138,8 @@ async def _on_library_remove(event: LibraryEvent) -> bool:
     option = event.settings["library_on_remove"]
     if option == "completed":
         return await _mark_completed(event, anime)
+    if option == "delete":
+        return await _delete_from_list(event)
     if option in _REMOVE_STATUSES:
         await event.mal.update_watch_status(
             token=event.token,
@@ -143,6 +147,13 @@ async def _on_library_remove(event: LibraryEvent) -> bool:
             episode=list_status.num_episodes_watched,
             status=cast(USER_ANIME_STATUS, option),
         )
+    return True
+
+
+async def _delete_from_list(event: LibraryEvent) -> bool:
+    """Delete the anime's MAL entry. An entry that's already gone is a success."""
+    with suppress(NotFoundError):
+        await event.mal.delete_watch_status(token=event.token, anime_id=event.mal_id)
     return True
 
 

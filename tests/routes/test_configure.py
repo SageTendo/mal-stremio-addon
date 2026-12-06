@@ -46,7 +46,10 @@ def _stored(mock_store) -> dict:
 # wrong config value fails these tests instead of passing by construction.
 SPEC_SETTINGS = {
     "library_on_add": (["none", "plan_to_watch", "watching"], "plan_to_watch"),
-    "library_on_remove": (["none", "completed", "dropped", "on_hold"], "none"),
+    "library_on_remove": (
+        ["none", "completed", "dropped", "on_hold", "delete"],
+        "none",
+    ),
     "library_on_watched": (["none", "sync"], "sync"),
     "library_on_unwatched": (["none", "rollback"], "rollback"),
 }
@@ -155,3 +158,14 @@ async def test_get_explains_library_sync(db_user, logged_in):
     assert "Adding never changes an anime that is already on your MAL list" in html
     assert "Completed entries are never changed" in html
     assert "Removing never adds an anime to your MAL list" in html
+
+
+@pytest.mark.asyncio
+async def test_get_has_delete_confirmation_dialog(db_user, logged_in):
+    response = await logged_in.get("/configure")
+    html = " ".join((await response.get_data(as_text=True)).split())
+
+    assert 'id="confirmDeleteModal"' in html
+    assert "deleted from MyAnimeList permanently, including its score and dates" in html
+    assert "Completed entries are never deleted" in html
+    assert "Completed entries are never changed or deleted" in html

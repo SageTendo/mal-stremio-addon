@@ -159,10 +159,12 @@
                                 list as Plan to Watch, or as Watching with today's start date, or does nothing.
                                 Adding never changes an anime that is already on your MAL list.</li>
                             <li><b>Remove from library:</b> removing an anime from your Stremio library marks it
-                                Completed, Dropped or On Hold on MAL, or does nothing. Dropped and On Hold change only
-                                the status, keeping your episodes watched, score and dates. Completed sets every episode
-                                watched, like marking the whole series watched. Completed entries are never changed,
-                                whatever this setting is. Removing never adds an anime to your MAL list.</li>
+                                Completed, Dropped or On Hold on MAL, removes it from your MAL list, or does nothing.
+                                Dropped and On Hold change only the status, keeping your episodes watched, score and
+                                dates. Completed sets every episode watched, like marking the whole series watched.
+                                Remove from MAL list deletes the entry permanently, including its score and dates.
+                                Completed entries are never changed or deleted, whatever this setting is. Removing
+                                never adds an anime to your MAL list.</li>
                             <li><b>Mark watched:</b> marking episodes or a whole series watched in Stremio updates
                                 your MAL progress, or does nothing.</li>
                             <li><b>Mark unwatched:</b> marking episodes or a whole series unwatched in Stremio rolls
@@ -385,6 +387,70 @@
             </button>
         </div>
     </div>
+
+    {# Confirmation for "Remove from MAL list": only guards against misclicks #}
+    <div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteLabel"
+         aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border border-secondary">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title text-danger" id="confirmDeleteLabel">
+                        <i class="fa-solid fa-triangle-exclamation me-2"></i>Remove from MAL list?
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                </div>
+                <div class="modal-body small">
+                    <p>
+                        With this option, removing an anime from your Stremio library deletes its entry from
+                        MyAnimeList. The entry is deleted from MyAnimeList permanently, including its score and dates.
+                    </p>
+                    <p class="mb-0 text-muted">Completed entries are never deleted.</p>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-secondary text-white" data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteButton">
+                        Yes, delete entries on remove
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        // Bootstrap's JS bundle loads after this block, so wait for the page
+        document.addEventListener("DOMContentLoaded", () => {
+            const select = document.getElementById("library_on_remove");
+            const modalElement = document.getElementById("confirmDeleteModal");
+            const modal = new bootstrap.Modal(modalElement);
+            let previousValue = select.value;
+            let confirmed = false;
+
+            select.addEventListener("change", () => {
+                if (select.value !== "delete") {
+                    previousValue = select.value;
+                    return;
+                }
+                confirmed = false;
+                modal.show();
+            });
+
+            document.getElementById("confirmDeleteButton").addEventListener("click", () => {
+                confirmed = true;
+                previousValue = "delete";
+                modal.hide();
+            });
+
+            // Cancel, close button, Escape and backdrop clicks all end here
+            modalElement.addEventListener("hidden.bs.modal", () => {
+                if (!confirmed) {
+                    select.value = previousValue;
+                }
+            });
+        });
+    </script>
 
     <style>
         /* Soft hover highlight and transition */
