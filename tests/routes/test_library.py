@@ -329,7 +329,7 @@ async def _unwatched(client, mock_user, **extras) -> dict:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("current_status", _LISTED_NOT_COMPLETED)
+@pytest.mark.parametrize("current_status", ["watching", "plan_to_watch"])
 @patch("app.routes.library.get_valid_user")
 async def test_unwatched_series_resets_to_plan_to_watch(
     mock_user, current_status, mal_mocks, resolves_to_mal, client
@@ -343,6 +343,39 @@ async def test_unwatched_series_resets_to_plan_to_watch(
     _, kwargs = mal_mocks["update_watch_status"].call_args
     assert kwargs["episode"] == 0
     assert kwargs["status"] == "plan_to_watch"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("current_status", ["dropped", "on_hold"])
+@pytest.mark.parametrize(
+    "video_id, resolved_episode, expected_episode",
+    [("", 1, 0), ("mal:12345:7", 7, 6), ("mal:12345:1", 1, 0)],
+)
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_rollback_keeps_dropped_or_on_hold_status(
+    mock_user,
+    current_status,
+    video_id,
+    resolved_episode,
+    expected_episode,
+    mal_mocks,
+    resolves_to_mal,
+    client,
+):
+    watched = 7 if video_id != "mal:12345:1" else 1
+    mal_mocks["get_anime_details"].return_value = _make_anime(
+        current_status, watched=watched
+    )
+    resolves_to_mal.return_value = ("12345", resolved_episode)
+    extras = {"videoId": video_id} if video_id else {}
+
+    data = await _unwatched(client, mock_user, **extras)
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["episode"] == expected_episode
+    assert kwargs["status"] == current_status
 
 
 @pytest.mark.asyncio

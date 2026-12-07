@@ -46,6 +46,9 @@ LibraryHandler = Callable[[LibraryEvent], Awaitable[bool]]
 # MAL statuses a library removal can set
 _REMOVE_STATUSES = frozenset({"dropped", "on_hold"})
 
+# MAL statuses a rollback leaves alone, changing only the episode count
+_KEEP_STATUS_ON_ROLLBACK = frozenset({"dropped", "on_hold"})
+
 
 @library_bp.route(
     "/<user_id>/library/<string:_meta_type>/<string:meta_id>.json",
@@ -174,7 +177,8 @@ async def _on_unwatched(event: LibraryEvent) -> bool:
 
     MAL stores how many episodes were watched, not which, so episodes are only
     rolled back when they take back the latest one watched on MAL. Anime not on
-    the list and completed entries are never touched.
+    the list and completed entries are never touched, and Dropped and On Hold
+    keep their status.
     """
     anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
     list_status = anime.my_list_status
@@ -188,11 +192,14 @@ async def _on_unwatched(event: LibraryEvent) -> bool:
             return True
         rollback_episode = max(0, first - 1)
 
+    status = list_status.status
+    if status not in _KEEP_STATUS_ON_ROLLBACK:
+        status = "watching" if rollback_episode else "plan_to_watch"
     await event.mal.update_watch_status(
         token=event.token,
         anime_id=event.mal_id,
         episode=rollback_episode,
-        status="watching" if rollback_episode else "plan_to_watch",
+        status=cast(USER_ANIME_STATUS, status),
     )
     return True
 

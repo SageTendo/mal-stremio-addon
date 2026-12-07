@@ -167,6 +167,7 @@ async def test_get_explains_library_sync(db_user, logged_in):
         " <em>Completed</em> on MAL, and never adds it to MAL"
     ) in html
     assert "unwatching an earlier episode doesn't change your MAL list" in html
+    assert "<em>Dropped</em> and <em>On Hold</em> entries keep their status" in html
 
 
 @pytest.mark.asyncio
