@@ -149,37 +149,6 @@ async def test_get_preselects_default_for_unset_settings(
 
 
 @pytest.mark.asyncio
-async def test_get_explains_library_sync(db_user, logged_in):
-    response = await logged_in.get("/configure")
-    html = html_lib.unescape(" ".join((await response.get_data(as_text=True)).split()))
-
-    assert "Library Sync" in html
-    assert "Library actions above" not in html
-    assert "Library Sync actions ignore this setting" not in html
-    assert (
-        "<b>Track unlisted anime</b> applies when you play an episode and when you"
-        " mark episodes or a series as watched"
-    ) in html
-    assert (
-        "If the anime isn't on your MAL list, it's only added when"
-        " <b>Track unlisted anime</b> is on"
-    ) in html
-    assert "requires a Stremio app that supports sending Library changes" in html
-    assert "Adding an anime never changes an entry that's already on your MAL list" in html
-    assert (
-        "never changes or deletes an entry that's already marked <em>Completed</em>"
-        in html
-    )
-    assert "Removing an anime from Stremio never adds it to MAL" in html
-    assert (
-        "Marking an anime unwatched never changes an entry that's already marked"
-        " <em>Completed</em> on MAL, and never adds it to MAL"
-    ) in html
-    assert "unwatching an earlier episode doesn't change your MAL list" in html
-    assert "<em>Dropped</em> and <em>On Hold</em> entries keep their status" in html
-
-
-@pytest.mark.asyncio
 async def test_get_has_delete_confirmation_dialog(db_user, logged_in):
     response = await logged_in.get("/configure")
     html = " ".join((await response.get_data(as_text=True)).split())
@@ -251,3 +220,63 @@ async def test_get_has_no_completed_remove_option(db_user, logged_in):
     assert select, "no library_on_remove dropdown on the page"
     assert 'value="completed"' not in select.group(1)
     assert _selected_option(html, "library_on_remove") == "none"
+
+
+async def _page_text(client) -> str:
+    """The configure page's visible text: no tags, scripts or styles, whitespace collapsed."""
+    response = await client.get("/configure")
+    html = await response.get_data(as_text=True)
+    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", html)
+    return " ".join(html_lib.unescape(text).split())
+
+
+@pytest.mark.asyncio
+async def test_get_has_no_options_accordion(db_user, logged_in):
+    text = await _page_text(logged_in)
+
+    assert "Addon Options Explained" not in text
+
+
+@pytest.mark.asyncio
+async def test_get_explains_library_sync_and_tracking_scope(db_user, logged_in):
+    text = await _page_text(logged_in)
+
+    # Track unlisted anime: playback and Mark watched only
+    assert "Applies when you play an episode and when you mark episodes watched" in text
+    assert "Adding, removing and marking unwatched don't use it" in text
+    # Protections, next to the actions they protect
+    assert "Anime already on your MAL list are never changed" in text
+    assert "Completed entries are never changed or deleted" in text
+    assert "Removing never adds an anime to MAL" in text
+    assert "Marking unwatched never adds an anime to MAL" in text
+    # "How this works" detail
+    assert "unwatching an earlier episode doesn't change MAL" in text
+    assert "Dropped and On Hold keep their status" in text
+    # Compatibility
+    assert "needs a Stremio app that sends Library changes to the addon" in text
+
+
+@pytest.mark.asyncio
+async def test_get_explains_watchlist_selection(db_user, logged_in):
+    text = await _page_text(logged_in)
+
+    assert "If none are selected, only search results are available" in text
+    assert "Tracking and syncing still work" in text
+    assert "uninstall and reinstall the addon after changing this setting" in text
+
+
+@pytest.mark.asyncio
+async def test_get_labels_delete_option_as_permanent(db_user, logged_in):
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    select = re.search(
+        r'<select[^>]*name="library_on_remove"[^>]*>(.*?)</select>', html, re.S
+    )
+    assert select, "no library_on_remove dropdown on the page"
+    option = re.search(
+        r'<option value="delete"[^>]*>(.*?)</option>', select.group(1), re.S
+    )
+    assert option, "no delete option in the library_on_remove dropdown"
+    assert " ".join(option.group(1).split()) == "Remove from MAL list (permanent)"

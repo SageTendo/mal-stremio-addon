@@ -53,221 +53,6 @@
         <p class="card-text">
             Choose what the addon shows in Stremio and how it updates your MyAnimeList.
         </p>
-
-        <div class="accordion bg-dark text-white rounded-3 mb-4" id="addonOptionsAccordion">
-            <h5 class="text-info fw-semibold mb-1">Addon Options Explained</h5>
-            <p class="small text-muted mb-3">
-                <i class="fa-solid fa-hand-pointer me-1"></i>Tap a section to show or hide its details.
-            </p>
-
-            <!-- Watchlists to Show -->
-            <div class="accordion-item bg-dark text-white border-secondary">
-                <h2 class="accordion-header" id="headingWatchlists">
-                    <button class="accordion-button bg-dark text-white fw-semibold" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#collapseWatchlists" aria-expanded="true"
-                            aria-controls="collapseWatchlists">
-                        <i class="fa-solid fa-list-check me-2 text-info"></i>Watchlists to Show
-                    </button>
-                </h2>
-                <div id="collapseWatchlists" class="accordion-collapse collapse show"
-                     aria-labelledby="headingWatchlists"
-                     data-bs-parent="#addonOptionsAccordion">
-                    <div class="accordion-body small">
-                        Select which watchlists appear inside Stremio.
-                        <br>
-                        <p class="fst-italic mb-1">Example: If "Plan to Watch" is selected, only that list will be
-                            shown inside Stremio.
-                        </p>
-                        <strong>If none are selected, only 'search results' will be available. Tracking and syncing
-                            anime will still work.</strong>
-                        <p class="text-warning fst-italic mb-0">
-                            <i class="fa-solid fa-exclamation-triangle me-1"></i>
-                            You’ll need to uninstall and reinstall the addon after changing this setting.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sort Watchlists -->
-            <div class="accordion-item bg-dark text-white border-secondary">
-                <h2 class="accordion-header" id="headingSort">
-                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#collapseSort" aria-expanded="false" aria-controls="collapseSort">
-                        <i class="fa-solid fa-arrows-up-down me-2 text-warning"></i>Sort Watchlists By
-                    </button>
-                </h2>
-                <div id="collapseSort" class="accordion-collapse collapse" aria-labelledby="headingSort"
-                     data-bs-parent="#addonOptionsAccordion">
-                    <div class="accordion-body small">
-                        Choose how your watchlists are displayed:
-                        <ul class="ms-3 mb-0">
-                            <li><b>Last Updated:</b> Most recently updated entries first</li>
-                            <li><b>Title:</b> Alphabetically (A → Z)</li>
-                            <li><b>Release Date:</b> Newest to oldest</li>
-                            <li><b>Score:</b> Highest rated first</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sort Seasonal Anime -->
-            <div class="accordion-item bg-dark text-white border-secondary">
-                <h2 class="accordion-header" id="headingSeasonalSort">
-                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#collapseSeasonalSort" aria-expanded="false"
-                            aria-controls="collapseSeasonalSort">
-                        <i class="fa-solid fa-brands fa-pagelines me-2" style="color:#C79EEA"></i>Sort Seasonal Anime List By
-                    </button>
-                </h2>
-                <div id="collapseSeasonalSort" class="accordion-collapse collapse"
-                     aria-labelledby="headingSeasonalSort"
-                     data-bs-parent="#addonOptionsAccordion">
-                    <div class="accordion-body small">
-                        Choose how the seasonal anime catalogue is ordered:
-                        <ul class="ms-3 mb-0">
-                            <li><b>Popularity:</b> Ranked by number of people who added it to their watchlists.</li>
-                            <li><b>Score:</b> Highest rated first</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Track Unlisted Anime -->
-            <div class="accordion-item bg-dark text-white border-secondary">
-                <h2 class="accordion-header" id="headingTrack">
-                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#collapseTrack" aria-expanded="false" aria-controls="collapseTrack">
-                        <i class="fa-solid fa-eye me-2 text-primary"></i>Track and Sync Unlisted Anime
-                    </button>
-                </h2>
-                <div id="collapseTrack" class="accordion-collapse collapse" aria-labelledby="headingTrack"
-                     data-bs-parent="#addonOptionsAccordion">
-                    <div class="accordion-body small">
-                        Automatically add new anime you watch in Stremio to your MAL "Watching" list.
-                        <p class="fst-italic mb-1">Example: Watching "Naruto" for the first time adds it to MAL.</p>
-                        <p class="text-muted mb-0">
-                            Applies when you play an episode, and when Library Sync marks episodes or a series as watched.
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Library Sync -->
-            <div class="accordion-item bg-dark text-white border-secondary">
-                <h2 class="accordion-header" id="headingLibrarySync">
-                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#collapseLibrarySync" aria-expanded="false"
-                            aria-controls="collapseLibrarySync">
-                        <i class="fa-solid fa-rotate me-2 text-library-sync"></i>Library Sync
-                    </button>
-                </h2>
-                <div id="collapseLibrarySync" class="accordion-collapse collapse"
-                     aria-labelledby="headingLibrarySync"
-                     data-bs-parent="#addonOptionsAccordion">
-                    <div class="accordion-body small">
-                        Choose what happens on MyAnimeList (MAL) when you change your Stremio Library.
-
-                        <h6 class="fw-bold mt-3 mb-1">When you add an anime to your Stremio library</h6>
-                        <ul class="ms-3 mb-1">
-                            <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
-                            <li><b>Plan to Watch</b> (default): Add it to your <em>"Plan to Watch"</em> list.
-                            </li>
-                            <li><b>Watching:</b> Add it to your <em>Watching</em> list and today's date as
-                                the start date.</li>
-                        </ul>
-
-                        <h6 class="fw-bold mt-3 mb-1">When you remove an anime from your Stremio library</h6>
-                        <ul class="ms-3 mb-1">
-                            <li><b>Do nothing</b> (default): Doesn't change your MAL list.</li>
-                            <li><b>Dropped:</b> Changes the status to <em>Dropped</em> without changing your watched
-                                episodes, score or dates.</li>
-                            <li><b>On Hold:</b> Changes the status to <em>On Hold</em> without changing your watched
-                                episodes, score or dates.</li>
-                            <li><b>Remove from MAL list:</b> Permanently deletes the entry, including its score and
-                                dates. You'll be asked to confirm before it's deleted.</li>
-                        </ul>
-
-                        <h6 class="fw-bold mt-3 mb-1">When you mark episodes or a series as watched in Stremio</h6>
-                        <ul class="ms-3 mb-1">
-                            <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
-                            <li><b>Sync progress</b> (default): Keeps your MAL watched episode count in sync with Stremio. 
-                                If the anime isn't on your MAL list, it's only added when <b>Track unlisted anime</b> is on
-                                (as <em>Watching</em>, or <em>Completed</em> for a whole series).
-                                Once all episodes are watched, its status changes to <em>Completed</em>.
-                            </li>
-                        </ul>
-
-                        <h6 class="fw-bold mt-3 mb-1">When you mark episodes or a series as unwatched</h6>
-                        <ul class="ms-3 mb-2">
-                            <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
-                            <li><b>Roll back progress</b> (default): If you mark the latest episode you've watched on MAL as unwatched,
-                                your progress is set to the episode before it.
-                                MAL only counts how many episodes you've watched, not which ones, so
-                                unwatching an earlier episode doesn't change your MAL list.
-                                If you mark the entire series as unwatched, your progress resets to zero and its status changes to <em>Plan to Watch</em>.
-                                <em>Dropped</em> and <em>On Hold</em> entries keep their status; only the progress changes.
-                                The anime remains on your MAL list.
-                            </li>
-                        </ul>
-
-                        <div class="border border-info rounded-2 p-2 mt-3 mb-2">
-                            <h6 class="fw-bold text-info mb-1">
-                                <i class="fa-solid fa-shield-halved me-1"></i>Always protected
-                            </h6>
-                            These rules apply regardless of your settings:
-                            <ul class="ms-3 mb-0">
-                                <li>Adding an anime never changes an entry that's already on your MAL list.</li>
-                                <li>Removing an anime never changes or deletes an entry that's already marked
-                                    <em>Completed</em> on MAL.</li>
-                                <li>Removing an anime from Stremio never adds it to MAL.</li>
-                                <li>Marking an anime unwatched never changes an entry that's already marked
-                                    <em>Completed</em> on MAL, and never adds it to MAL.</li>
-                            </ul>
-                        </div>
-
-                        <h6 class="fw-bold mt-3 mb-1">Playback tracking</h6>
-                        <p class="mb-2">
-                            <b>Track unlisted anime</b> applies when you play an episode and when you mark episodes
-                            or a series as watched: anime not on your MAL list are only added when it's on.
-                            Adding to, removing from and marking unwatched in your Library don't use it.
-                        </p>
-
-                        <hr class="border-secondary">
-
-                        <h6 class="fw-bold mb-1">Compatibility</h6>
-                        Library Sync requires a Stremio app that supports sending Library changes to the addon.
-                        <ul class="ms-3 mb-0">
-                            <li>Stremio Web: <span class="text-success">Supported</span></li>
-                            <li>Stremio Desktop: <span class="text-success">Supported</span></li>
-                            <li>Stremio Android: <span class="text-warning">Not yet confirmed</span></li>
-                            <li>Stremio iOS: <span class="text-warning">Not yet confirmed</span></li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Show NSFW Anime -->
-            <div class="accordion-item bg-dark text-white border-secondary">
-                <h2 class="accordion-header" id="headingNSFW">
-                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#collapseNSFW" aria-expanded="false" aria-controls="collapseNSFW">
-                        <i class="fa-solid fa-user-secret me-2 text-danger"></i>Show NSFW Anime
-                    </button>
-                </h2>
-                <div id="collapseNSFW" class="accordion-collapse collapse" aria-labelledby="headingNSFW"
-                     data-bs-parent="#addonOptionsAccordion">
-                    <div class="accordion-body small">
-                        Includes NSFW anime in your watchlists and searches.
-                    </div>
-                </div>
-            </div>
-        </div>
     </div>
 
     {# Configuration form #}
@@ -342,6 +127,13 @@
                            {% if no_catalogs or ("seasonal" in user_catalogs) %}checked{% endif %}>
                 </label>
             </div>
+            <p class="small text-muted mt-2 mb-1">
+                If none are selected, only search results are available. Tracking and syncing still work.
+            </p>
+            <p class="small text-warning fst-italic mb-0">
+                <i class="fa-solid fa-exclamation-triangle me-1"></i>
+                You'll need to uninstall and reinstall the addon after changing this setting.
+            </p>
 
             <h6 class="fw-semibold mt-4 mb-2">Sorting and filtering</h6>
             <div class="list-group list-group-flush">
@@ -460,7 +252,7 @@
                     "on_hold": "Sets it to On Hold. Episodes watched, score and dates are kept.",
                     "delete": "Deletes the MAL entry permanently, including its score and dates.",
                 },
-                "note": "Completed entries are never changed or deleted.",
+                "note": "Completed entries are never changed or deleted. Removing never adds an anime to MAL.",
             },
             {
                 "setting": "library_on_watched",
@@ -481,11 +273,15 @@
                     "rollback": "Sets your MAL progress back to before that episode, if it's the latest one you've watched. A whole series goes back to Plan to Watch. Dropped and On Hold keep their status.",
                     "none": "Your MAL list isn't touched.",
                 },
-                "note": "Completed entries are never changed.",
+                "note": "Completed entries are never changed. Marking unwatched never adds an anime to MAL.",
             },
         ] %}
         {% call section_card("Library Sync", "What your Stremio Library does on MAL",
                              heading_class="fw-bold text-library-sync", card_class="library-sync") %}
+            <p class="small text-muted mb-3">
+                <i class="fa-solid fa-circle-info me-1"></i>Library Sync needs a Stremio app that sends Library
+                changes to the addon.
+            </p>
             <div class="list-group list-group-flush">
                 {% for action in library_actions %}
                     {% set setting = action.setting %}
@@ -522,6 +318,25 @@
                     </div>
                 {% endfor %}
             </div>
+
+            <details class="how-this-works small mt-2">
+                <summary class="fw-semibold text-info">How this works</summary>
+                <ul class="mt-2 mb-2">
+                    <li>MAL counts how many episodes you've watched, not which ones, so unwatching an earlier
+                        episode doesn't change MAL.</li>
+                    <li>Unwatching a batch of episodes only rolls back if it includes the latest episode you've
+                        watched on MAL. Your progress then goes back to just before the batch's first episode.</li>
+                    <li>Unwatching a whole series resets your progress to zero and sets it to Plan to Watch.
+                        Dropped and On Hold keep their status. The anime stays on your MAL list.</li>
+                </ul>
+                <div class="fw-semibold">Compatibility</div>
+                <ul class="mt-1 mb-0">
+                    <li>Stremio Web: <span class="text-success">Supported</span></li>
+                    <li>Stremio Desktop: <span class="text-success">Supported</span></li>
+                    <li>Stremio Android: <span class="text-warning">Not yet confirmed</span></li>
+                    <li>Stremio iOS: <span class="text-warning">Not yet confirmed</span></li>
+                </ul>
+            </details>
         {% endcall %}
 
         <button class="btn btn-success mt-3" type="submit" value="Submit">
@@ -659,23 +474,6 @@
             accent-color: #0dcaf0;
         }
 
-        /* Accordion chevrons: Bootstrap's default is dark grey, invisible here */
-        #addonOptionsAccordion .accordion-button::after {
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23adb5bd'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
-        }
-
-        #addonOptionsAccordion .accordion-button:not(.collapsed)::after {
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%230dcaf0'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
-        }
-
-        #addonOptionsAccordion .accordion-button:hover {
-            background-color: #2b3035 !important;
-        }
-
-        #addonOptionsAccordion .accordion-button:focus {
-            box-shadow: 0 0 0 0.15rem rgba(13, 202, 240, 0.35);
-        }
-
         .text-library-sync {
             color: #FF79C6;
         }
@@ -689,23 +487,26 @@
             padding-left: calc(1.25em + 0.5rem);
         }
 
+        .how-this-works summary {
+            cursor: pointer;
+            width: fit-content;
+        }
+
+        .how-this-works summary:focus-visible {
+            outline: 2px solid #0dcaf0;
+            outline-offset: 2px;
+            border-radius: 2px;
+        }
+
+        .how-this-works ul {
+            padding-left: 1.25rem;
+        }
+
         @media (min-width: 768px) {
             .configure-form .form-select {
                 width: 14rem;
                 flex-shrink: 0;
             }
-        }
-
-        .addon-options p {
-            margin: 0.15rem 0;
-        }
-
-        .addon-options ul {
-            margin-top: 0.25rem;
-        }
-
-        .addon-options i {
-            width: 1.2em; /* keeps icons aligned */
         }
     </style>
 {% endblock %}
