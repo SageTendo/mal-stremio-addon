@@ -35,6 +35,8 @@ class Config:
 
     # Env dependent configs
     if DEBUG in ["1", True, "True"]:  # Local development
+        # Pick up template edits on refresh; uvicorn's reloader only watches .py files
+        TEMPLATES_AUTO_RELOAD = True
         PROTOCOL = "http"
         REDIRECT_URL = f"{FLASK_HOST}:{FLASK_PORT}"
     else:  # Production environment
