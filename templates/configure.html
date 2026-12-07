@@ -189,12 +189,11 @@
                                 <small class="d-block text-muted">Includes NSFW anime in your catalogs and searches</small>
                             </span>
                         </label>
-                        <select id="nsfw_enabled" name="nsfw_enabled"
-                                class="form-select form-select-sm bg-dark text-white border-secondary">
-                            {% set selected_value = user.get('nsfw_enabled', False) %}
-                            <option value="false" {% if selected_value == False %}selected{% endif %}>Disabled</option>
-                            <option value="true" {% if selected_value == True %}selected{% endif %}>Enabled</option>
-                        </select>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="nsfw_enabled"
+                                   name="nsfw_enabled" value="true"
+                                   {% if user.get('nsfw_enabled') is true %}checked{% endif %}>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -212,12 +211,11 @@
                                 <small class="d-block text-muted">Adds anime that aren't on your MAL list yet when you watch them</small>
                             </span>
                         </label>
-                        <select id="track_unlisted_anime" name="track_unlisted_anime"
-                                class="form-select form-select-sm bg-dark text-white border-secondary">
-                            {% set selected_value = user.get('track_unlisted_anime', False) %}
-                            <option value="false" {% if selected_value == False %}selected{% endif %}>Disabled</option>
-                            <option value="true" {% if selected_value == True %}selected{% endif %}>Enabled</option>
-                        </select>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="track_unlisted_anime"
+                                   name="track_unlisted_anime" value="true"
+                                   {% if user.get('track_unlisted_anime') is true %}checked{% endif %}>
+                        </div>
                     </div>
                     <div class="small text-info mt-2 setting-detail">
                         Applies when you play an episode and when you mark episodes watched.
@@ -472,6 +470,12 @@
             height: 1.2rem;
             cursor: pointer;
             accent-color: #0dcaf0;
+        }
+
+        .form-switch .form-check-input {
+            width: 2.5rem;
+            height: 1.25rem;
+            margin-left: 0;
         }
 
         .text-library-sync {

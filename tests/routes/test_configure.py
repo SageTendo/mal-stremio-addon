@@ -280,3 +280,64 @@ async def test_get_labels_delete_option_as_permanent(db_user, logged_in):
     )
     assert option, "no delete option in the library_on_remove dropdown"
     assert " ".join(option.group(1).split()) == "Remove from MAL list (permanent)"
+
+
+SWITCHES = ["track_unlisted_anime", "nsfw_enabled"]
+
+
+def _switch_checked(html: str, name: str) -> bool:
+    """Whether the named on/off checkbox is checked."""
+    inputs = re.findall(rf'<input[^>]*name="{name}"[^>]*>', html)
+    assert len(inputs) == 1, f"expected one input named {name!r}, got {inputs}"
+    assert 'type="checkbox"' in inputs[0], f"{name!r} is not a checkbox"
+    assert 'value="true"' in inputs[0]
+    return re.search(r"\schecked\b", inputs[0]) is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", SWITCHES)
+async def test_get_checks_switch_saved_on(name, db_user, logged_in):
+    user, _ = db_user
+    user[name] = True
+
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    assert _switch_checked(html, name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", SWITCHES)
+@pytest.mark.parametrize("stored_value", ["missing", False, None])
+async def test_get_leaves_switch_unchecked_when_off_or_unset(
+    name, stored_value, db_user, logged_in
+):
+    user, _ = db_user
+    if stored_value != "missing":
+        user[name] = stored_value
+
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    assert not _switch_checked(html, name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", SWITCHES)
+async def test_post_checked_switch_saves_true(name, db_user, logged_in):
+    _, mock_store = db_user
+
+    await _post_configure(logged_in, {name: "true"})
+
+    assert _stored(mock_store)[name] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", SWITCHES)
+async def test_post_unchecked_switch_saves_false(name, db_user, logged_in):
+    user, mock_store = db_user
+    user[name] = True  # was on; an unchecked box submits nothing
+
+    await _post_configure(logged_in, {})
+
+    assert _stored(mock_store)[name] is False
