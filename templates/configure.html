@@ -41,14 +41,17 @@
         </p>
 
         <div class="accordion bg-dark text-white rounded-3 mb-4" id="addonOptionsAccordion">
-            <h5 class="text-info fw-semibold mb-3">Addon Options Explained</h5>
+            <h5 class="text-info fw-semibold mb-1">Addon Options Explained</h5>
+            <p class="small text-muted mb-3">
+                <i class="fa-solid fa-hand-pointer me-1"></i>Tap a section to show or hide its details.
+            </p>
 
             <!-- Watchlists to Show -->
             <div class="accordion-item bg-dark text-white border-secondary">
                 <h2 class="accordion-header" id="headingWatchlists">
-                    <button class="accordion-button bg-dark text-white fw-semibold collapsed" type="button"
+                    <button class="accordion-button bg-dark text-white fw-semibold" type="button"
                             data-bs-toggle="collapse"
-                            data-bs-target="#collapseWatchlists" aria-expanded="false"
+                            data-bs-target="#collapseWatchlists" aria-expanded="true"
                             aria-controls="collapseWatchlists">
                         <i class="fa-solid fa-list-check me-2 text-info"></i>Watchlists to Show
                     </button>
@@ -133,7 +136,7 @@
                         Automatically add new anime you watch in Stremio to your MAL "Watching" list.
                         <p class="fst-italic mb-1">Example: Watching "Naruto" for the first time adds it to MAL.</p>
                         <p class="text-muted mb-0">
-                            Applies only to playback sync. Library actions (see Library Sync) ignore this setting.
+                            Applies only when you play an episode. Library Sync actions ignore this setting.
                         </p>
                     </div>
                 </div>
@@ -146,38 +149,87 @@
                             data-bs-toggle="collapse"
                             data-bs-target="#collapseLibrarySync" aria-expanded="false"
                             aria-controls="collapseLibrarySync">
-                        <i class="fa-solid fa-rotate me-2 text-success"></i>Library Sync
+                        <i class="fa-solid fa-rotate me-2 text-library-sync"></i>Library Sync
                     </button>
                 </h2>
                 <div id="collapseLibrarySync" class="accordion-collapse collapse"
                      aria-labelledby="headingLibrarySync"
                      data-bs-parent="#addonOptionsAccordion">
                     <div class="accordion-body small">
-                        Choose what each Stremio library action does on your MAL list:
+                        Choose what happens on MyAnimeList (MAL) when you change your Stremio Library.
+
+                        <h6 class="fw-bold mt-3 mb-1">When you add an anime to your Stremio library</h6>
                         <ul class="ms-3 mb-1">
-                            <li><b>Add to library:</b> adding an anime to your Stremio library puts it on your MAL
-                                list as Plan to Watch, or as Watching with today's start date, or does nothing.
-                                Adding never changes an anime that is already on your MAL list.</li>
-                            <li><b>Remove from library:</b> removing an anime from your Stremio library marks it
-                                Completed, Dropped or On Hold on MAL, removes it from your MAL list, or does nothing.
-                                Dropped and On Hold change only the status, keeping your episodes watched, score and
-                                dates. Completed sets every episode watched, like marking the whole series watched.
-                                Remove from MAL list deletes the entry permanently, including its score and dates.
-                                Completed entries are never changed or deleted, whatever this setting is. Removing
-                                never adds an anime to your MAL list.</li>
-                            <li><b>Mark watched:</b> marking episodes or a whole series watched in Stremio updates
-                                your MAL progress, or does nothing.</li>
-                            <li><b>Mark unwatched:</b> marking episodes or a whole series unwatched in Stremio rolls
-                                back your MAL progress, or does nothing.</li>
+                            <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
+                            <li><b>Plan to Watch</b> (default): Add it to your <em>"Plan to Watch"</em> list.
+                            </li>
+                            <li><b>Watching:</b> Add it to your <em>Watching</em> list and today's date as
+                                the start date.</li>
                         </ul>
-                        <p class="text-muted mb-1">
-                            "Track unlisted anime" applies only to playback sync, not to library actions.
+
+                        <h6 class="fw-bold mt-3 mb-1">When you remove an anime from your Stremio library</h6>
+                        <ul class="ms-3 mb-1">
+                            <li><b>Do nothing</b> (default): Doesn't change your MAL list.</li>
+                            <li><b>Completed:</b> Marks every episode as watched and sets the status to
+                                <em>Completed</em>, just like marking the whole series as watched. If the total episode
+                                count isn't known yet (for example, an ongoing series), this action is skipped
+                                entirely.</li>
+                            <li><b>Dropped:</b> Changes the status to <em>Dropped</em> without changing your watched
+                                episodes, score or dates.</li>
+                            <li><b>On Hold:</b> Changes the status to <em>On Hold</em> without changing your watched
+                                episodes, score or dates.</li>
+                            <li><b>Remove from MAL list:</b> Permanently deletes the entry, including its score and
+                                dates. You'll be asked to confirm before it's deleted.</li>
+                        </ul>
+
+                        <h6 class="fw-bold mt-3 mb-1">When you mark episodes or a series as watched in Stremio</h6>
+                        <ul class="ms-3 mb-1">
+                            <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
+                            <li><b>Sync progress</b> (default): Keeps your MAL watched episode count in sync with Stremio. 
+                                If the anime isn't on your MAL list, it's added as <em>Watching</em>. 
+                                Once all episodes are watched, its status changes to <em>Completed</em>.
+                            </li>
+                        </ul>
+
+                        <h6 class="fw-bold mt-3 mb-1">When you mark episodes or a series as unwatched</h6>
+                        <ul class="ms-3 mb-2">
+                            <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
+                            <li><b>Roll back progress</b> (default): Updates your MAL progress to the last watched episode.
+                                If you mark an episode as unwatched, your progress is set to the previous episode.
+                                If you mark the entire series as unwatched, your progress resets to zero and its status changes to <em>Plan to Watch</em>.
+                                The anime remains on your MAL list.
+                            </li>
+                        </ul>
+
+                        <div class="border border-info rounded-2 p-2 mt-3 mb-2">
+                            <h6 class="fw-bold text-info mb-1">
+                                <i class="fa-solid fa-shield-halved me-1"></i>Always protected
+                            </h6>
+                            These rules apply regardless of your settings:
+                            <ul class="ms-3 mb-0">
+                                <li>Adding an anime never changes an entry that's already on your MAL list.</li>
+                                <li>Removing an anime never changes or deletes an entry that's already marked
+                                    <em>Completed</em> on MAL.</li>
+                                <li>Removing an anime from Stremio never adds it to MAL.</li>
+                            </ul>
+                        </div>
+
+                        <h6 class="fw-bold mt-3 mb-1">Playback tracking</h6>
+                        <p class="mb-2">
+                            <b>Track unlisted anime</b> only affects playback synchronisation when you play an
+                            episode. It doesn't affect any of the Library actions above.
                         </p>
-                        <p class="text-warning fst-italic mb-0">
-                            <i class="fa-solid fa-exclamation-triangle me-1"></i>
-                            These settings only work in Stremio apps that send library events. Web and desktop do
-                            today; Android and iOS are unconfirmed.
-                        </p>
+
+                        <hr class="border-secondary">
+
+                        <h6 class="fw-bold mb-1">Compatibility</h6>
+                        Library Sync requires a Stremio app that supports sending Library changes to the addon.
+                        <ul class="ms-3 mb-0">
+                            <li>Stremio Web: <span class="text-success">Supported</span></li>
+                            <li>Stremio Desktop: <span class="text-success">Supported</span></li>
+                            <li>Stremio Android: <span class="text-warning">Not yet confirmed</span></li>
+                            <li>Stremio iOS: <span class="text-warning">Not yet confirmed</span></li>
+                        </ul>
                     </div>
                 </div>
             </div>
@@ -283,31 +335,98 @@
         </div>
 
         <!-- Library Sync -->
-        <div class="card bg-dark text-white border-0 mb-4 shadow-sm">
+        {% set library_actions = [
+            {
+                "setting": "library_on_add",
+                "title": "Add to library",
+                "when": "When you add an anime to your Stremio Library",
+                "icon": "fa-circle-plus text-success",
+                "hints": {
+                    "plan_to_watch": "Adds it to your Plan to Watch list.",
+                    "watching": "Adds it to your Watching list, with today as the start date.",
+                    "none": "Your MAL list isn't touched.",
+                },
+                "note": "Anime already on your MAL list are never changed.",
+            },
+            {
+                "setting": "library_on_remove",
+                "title": "Remove from library",
+                "when": "When you remove an anime from your Stremio Library",
+                "icon": "fa-circle-minus text-danger",
+                "hints": {
+                    "none": "Your MAL list isn't touched.",
+                    "completed": "Marks every episode watched. Skipped if the episode count isn't known yet.",
+                    "dropped": "Sets it to Dropped. Episodes watched, score and dates are kept.",
+                    "on_hold": "Sets it to On Hold. Episodes watched, score and dates are kept.",
+                    "delete": "Deletes the MAL entry permanently, including its score and dates.",
+                },
+                "note": "Completed entries are never changed or deleted.",
+            },
+            {
+                "setting": "library_on_watched",
+                "title": "Mark watched",
+                "when": "When you mark episodes or a series as watched",
+                "icon": "fa-circle-check text-info",
+                "hints": {
+                    "sync": "Moves your MAL progress up to that episode. A whole series is marked Completed.",
+                    "none": "Your MAL list isn't touched.",
+                },
+            },
+            {
+                "setting": "library_on_unwatched",
+                "title": "Mark unwatched",
+                "when": "When you mark episodes or a series as unwatched",
+                "icon": "fa-rotate-left text-warning",
+                "hints": {
+                    "rollback": "Sets your MAL progress back to before that episode.",
+                    "none": "Your MAL list isn't touched.",
+                },
+            },
+        ] %}
+        <div class="card bg-dark text-white border-0 mb-4 shadow-sm library-sync">
             <div class="card-body px-4 py-3 rounded-3 border border-secondary bg-gradient"
                  style="background: linear-gradient(145deg, #1a1a1a, #121212);">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-semibold text-success m-0">Library Sync</h5>
-                    <small class="text-muted fst-italic">What library actions do on MAL</small>
+                    <h5 class="fw-bold text-library-sync m-0">Library Sync</h5>
+                    <small class="text-muted fst-italic">What your Stremio Library does on MAL</small>
                 </div>
 
-                {% set library_actions = [
-                    ("library_on_add", "Add to library"),
-                    ("library_on_remove", "Remove from library"),
-                    ("library_on_watched", "Mark watched"),
-                    ("library_on_unwatched", "Mark unwatched"),
-                ] %}
-                {% for setting, label in library_actions %}
-                    <label for="{{ setting }}">{{ label }}:</label>
-                    <select id="{{ setting }}" name="{{ setting }}"
-                            class="form-control-plaintext bg-dark text-white mb-2">
-                        {% for option_label, value in library_sync_options[setting].items() %}
-                            <option value="{{ value }}" {% if value == library_settings[setting] %}selected{% endif %}>
-                                {{ option_label }}
-                            </option>
-                        {% endfor %}
-                    </select>
-                {% endfor %}
+                <div class="list-group list-group-flush">
+                    {% for action in library_actions %}
+                        {% set setting = action.setting %}
+                        {% set selected_value = library_settings[setting] %}
+                        <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
+                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                                <label for="{{ setting }}" class="d-flex align-items-start mb-0">
+                                    <i class="fa-solid fa-fw {{ action.icon }} me-2 mt-1"></i>
+                                    <span>
+                                        <span class="fw-bold">{{ action.title }}</span>
+                                        <small class="d-block text-muted">{{ action.when }}</small>
+                                    </span>
+                                </label>
+                                <select id="{{ setting }}" name="{{ setting }}"
+                                        class="form-select form-select-sm bg-dark text-white border-secondary library-sync-select"
+                                        data-hint-target="{{ setting }}_hint">
+                                    {% for option_label, value in library_sync_options[setting].items() %}
+                                        <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}
+                                                data-hint="{{ action.hints[value] }}">
+                                            {{ option_label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div id="{{ setting }}_hint"
+                                 class="small mt-2 library-sync-detail {{ 'text-danger' if selected_value == 'delete' else 'text-info' }}">
+                                {{ action.hints[selected_value] }}
+                            </div>
+                            {% if action.note %}
+                                <div class="small text-muted library-sync-detail">
+                                    <i class="fa-solid fa-shield-halved me-1"></i>{{ action.note }}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
             </div>
         </div>
 
@@ -421,6 +540,18 @@
 
     <script type="text/javascript">
         // Bootstrap's JS bundle loads after this block, so wait for the page
+        // Show what the selected library sync option does under its dropdown
+        function updateLibrarySyncHint(select) {
+            const hint = document.getElementById(select.dataset.hintTarget);
+            hint.textContent = select.selectedOptions[0].dataset.hint;
+            hint.classList.toggle("text-danger", select.value === "delete");
+            hint.classList.toggle("text-info", select.value !== "delete");
+        }
+
+        document.querySelectorAll(".library-sync-select").forEach((select) => {
+            select.addEventListener("change", () => updateLibrarySyncHint(select));
+        });
+
         document.addEventListener("DOMContentLoaded", () => {
             const select = document.getElementById("library_on_remove");
             const modalElement = document.getElementById("confirmDeleteModal");
@@ -455,6 +586,7 @@
             modalElement.addEventListener("hidden.bs.modal", () => {
                 if (!confirmed) {
                     select.value = previousValue;
+                    updateLibrarySyncHint(select);
                 }
             });
         });
@@ -476,6 +608,43 @@
             height: 1.2rem;
             cursor: pointer;
             accent-color: #0dcaf0;
+        }
+
+        /* Accordion chevrons: Bootstrap's default is dark grey, invisible here */
+        #addonOptionsAccordion .accordion-button::after {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23adb5bd'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+        }
+
+        #addonOptionsAccordion .accordion-button:not(.collapsed)::after {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%230dcaf0'%3e%3cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+        }
+
+        #addonOptionsAccordion .accordion-button:hover {
+            background-color: #2b3035 !important;
+        }
+
+        #addonOptionsAccordion .accordion-button:focus {
+            box-shadow: 0 0 0 0.15rem rgba(13, 202, 240, 0.35);
+        }
+
+        .text-library-sync {
+            color: #FF79C6;
+        }
+
+        .library-sync .form-select {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+        }
+
+        /* Line hints and notes up with the action title, past the icon */
+        .library-sync-detail {
+            padding-left: calc(1.25em + 0.5rem);
+        }
+
+        @media (min-width: 768px) {
+            .library-sync .form-select {
+                width: 14rem;
+                flex-shrink: 0;
+            }
         }
 
         .addon-options p {

@@ -1,3 +1,4 @@
+import html as html_lib
 import re
 from unittest.mock import patch
 
@@ -150,14 +151,17 @@ async def test_get_preselects_default_for_unset_settings(
 @pytest.mark.asyncio
 async def test_get_explains_library_sync(db_user, logged_in):
     response = await logged_in.get("/configure")
-    html = " ".join((await response.get_data(as_text=True)).split())
+    html = html_lib.unescape(" ".join((await response.get_data(as_text=True)).split()))
 
     assert "Library Sync" in html
-    assert "applies only to playback sync" in html
-    assert "only work in Stremio apps that send library events" in html
-    assert "Adding never changes an anime that is already on your MAL list" in html
-    assert "Completed entries are never changed or deleted" in html
-    assert "Removing never adds an anime to your MAL list" in html
+    assert "It doesn't affect any of the Library actions above" in html
+    assert "requires a Stremio app that supports sending Library changes" in html
+    assert "Adding an anime never changes an entry that's already on your MAL list" in html
+    assert (
+        "never changes or deletes an entry that's already marked <em>Completed</em>"
+        in html
+    )
+    assert "Removing an anime from Stremio never adds it to MAL" in html
 
 
 @pytest.mark.asyncio
@@ -168,3 +172,34 @@ async def test_get_has_delete_confirmation_dialog(db_user, logged_in):
     assert 'id="confirmDeleteModal"' in html
     assert "deleted from MyAnimeList permanently, including its score and dates" in html
     assert "Completed entries are never deleted" in html
+
+
+def _hint(html: str, setting: str) -> str:
+    """The text of the hint shown under a library sync dropdown."""
+    hint = re.search(rf'<div[^>]*id="{setting}_hint"[^>]*>(.*?)</div>', html, re.S)
+    assert hint, f"no hint for {setting!r} on the page"
+    return html_lib.unescape(" ".join(hint.group(1).split()))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "setting, value, expected",
+    [
+        ("library_on_add", "watching", "Adds it to your Watching list"),
+        ("library_on_add", "none", "Your MAL list isn't touched"),
+        ("library_on_remove", "delete", "Deletes the MAL entry permanently"),
+        ("library_on_remove", "on_hold", "Sets it to On Hold"),
+        ("library_on_watched", "sync", "Moves your MAL progress up"),
+        ("library_on_unwatched", "rollback", "Sets your MAL progress back"),
+    ],
+)
+async def test_get_shows_hint_for_selected_option(
+    setting, value, expected, db_user, logged_in
+):
+    user, _ = db_user
+    user[setting] = value
+
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    assert expected in _hint(html, setting)
