@@ -145,7 +145,7 @@
                         </label>
                         <select id="sort_watchlist" name="sort_watchlist"
                                 class="form-select form-select-sm bg-dark text-white border-secondary">
-                            {% set selected_value = user.get('sort_watchlist') or config.DEFAULT_SORT_OPTION %}
+                            {% set selected_value = user.get('sort_watchlist') or default_sort %}
                             {% for key, value in sort_options.items() %}
                                 <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
                                     {{ key }}
@@ -167,7 +167,7 @@
                         </label>
                         <select id="sort_seasonal" name="sort_seasonal"
                                 class="form-select form-select-sm bg-dark text-white border-secondary">
-                            {% set selected_value = user.get('sort_seasonal') or config.DEFAULT_SEASONAL_SORT_OPTION %}
+                            {% set selected_value = user.get('sort_seasonal') or default_seasonal_sort %}
                             {% for key, value in seasonal_sort_options.items() %}
                                 <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
                                     {{ key }}

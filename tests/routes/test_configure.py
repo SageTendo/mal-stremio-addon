@@ -354,3 +354,17 @@ async def test_get_has_one_save_settings_button(db_user, logged_in):
         r'<button[^>]*type="submit"[^>]*>(.*?)</button>', form.group(0), re.S
     )
     assert [" ".join(label.split()) for label in submits] == ["Save settings"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "select_name, default",
+    [("sort_watchlist", "list_updated_at"), ("sort_seasonal", "anime_num_list_users")],
+)
+async def test_get_preselects_default_sort_when_unset(
+    select_name, default, db_user, logged_in
+):
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    assert _selected_option(html, select_name) == default
