@@ -190,8 +190,10 @@
                         <h6 class="fw-bold mt-3 mb-1">When you mark episodes or a series as unwatched</h6>
                         <ul class="ms-3 mb-2">
                             <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
-                            <li><b>Roll back progress</b> (default): Updates your MAL progress to the last watched episode.
-                                If you mark an episode as unwatched, your progress is set to the previous episode.
+                            <li><b>Roll back progress</b> (default): If you mark the latest episode you've watched on MAL as unwatched,
+                                your progress is set to the episode before it.
+                                MAL only counts how many episodes you've watched, not which ones, so
+                                unwatching an earlier episode doesn't change your MAL list.
                                 If you mark the entire series as unwatched, your progress resets to zero and its status changes to <em>Plan to Watch</em>.
                                 The anime remains on your MAL list.
                             </li>
@@ -207,6 +209,8 @@
                                 <li>Removing an anime never changes or deletes an entry that's already marked
                                     <em>Completed</em> on MAL.</li>
                                 <li>Removing an anime from Stremio never adds it to MAL.</li>
+                                <li>Marking an anime unwatched never changes an entry that's already marked
+                                    <em>Completed</em> on MAL, and never adds it to MAL.</li>
                             </ul>
                         </div>
 
@@ -373,9 +377,10 @@
                 "when": "When you mark episodes or a series as unwatched",
                 "icon": "fa-rotate-left text-warning",
                 "hints": {
-                    "rollback": "Sets your MAL progress back to before that episode.",
+                    "rollback": "Sets your MAL progress back to before that episode, if it's the latest one you've watched. A whole series goes back to Plan to Watch.",
                     "none": "Your MAL list isn't touched.",
                 },
+                "note": "Completed entries are never changed.",
             },
         ] %}
         <div class="card bg-dark text-white border-0 mb-4 shadow-sm library-sync">

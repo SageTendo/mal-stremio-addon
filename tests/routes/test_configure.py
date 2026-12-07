@@ -162,6 +162,11 @@ async def test_get_explains_library_sync(db_user, logged_in):
         in html
     )
     assert "Removing an anime from Stremio never adds it to MAL" in html
+    assert (
+        "Marking an anime unwatched never changes an entry that's already marked"
+        " <em>Completed</em> on MAL, and never adds it to MAL"
+    ) in html
+    assert "unwatching an earlier episode doesn't change your MAL list" in html
 
 
 @pytest.mark.asyncio
@@ -190,7 +195,11 @@ def _hint(html: str, setting: str) -> str:
         ("library_on_remove", "delete", "Deletes the MAL entry permanently"),
         ("library_on_remove", "on_hold", "Sets it to On Hold"),
         ("library_on_watched", "sync", "Moves your MAL progress up"),
-        ("library_on_unwatched", "rollback", "Sets your MAL progress back"),
+        (
+            "library_on_unwatched",
+            "rollback",
+            "Sets your MAL progress back to before that episode, if it's the latest",
+        ),
     ],
 )
 async def test_get_shows_hint_for_selected_option(

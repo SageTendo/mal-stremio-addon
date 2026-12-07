@@ -1,3 +1,4 @@
+import math
 import urllib.parse
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
@@ -168,8 +169,25 @@ async def _on_watched(event: LibraryEvent) -> bool:
 
 
 async def _on_unwatched(event: LibraryEvent) -> bool:
-    """Roll MAL progress back to before the episode, or reset the series."""
-    rollback_episode = max(0, event.episode - 1) if event.video_id else 0
+    """
+    Roll MAL progress back to before the episode, or reset the whole series.
+
+    MAL stores how many episodes were watched, not which, so episodes are only
+    rolled back when they take back the latest one watched on MAL. Anime not on
+    the list and completed entries are never touched.
+    """
+    anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
+    list_status = anime.my_list_status
+    if not list_status or list_status.status == "completed":
+        return True
+
+    rollback_episode = 0
+    if event.video_id:
+        first, last = await _unwatched_span(event)
+        if not first <= list_status.num_episodes_watched <= last:
+            return True
+        rollback_episode = max(0, first - 1)
+
     await event.mal.update_watch_status(
         token=event.token,
         anime_id=event.mal_id,
@@ -177,6 +195,23 @@ async def _on_unwatched(event: LibraryEvent) -> bool:
         status="watching" if rollback_episode else "plan_to_watch",
     )
     return True
+
+
+async def _unwatched_span(event: LibraryEvent) -> tuple[int, float]:
+    """
+    The first and last episode of this anime in an unwatched batch. A batch that
+    runs into another MAL entry (e.g. a sequel) covers the rest of this one.
+    """
+    video_ids = event.video_id.split(",")
+    if len(video_ids) == 1:
+        return event.episode, event.episode
+
+    mal_id, last = await handle_content_id(video_ids[-1].strip(), get_app().cinemeta)
+    if mal_id is None:
+        return event.episode, event.episode
+    if mal_id != event.mal_id:
+        return event.episode, math.inf
+    return event.episode, last
 
 
 async def _mark_completed(event: LibraryEvent) -> bool:

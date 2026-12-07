@@ -39,6 +39,9 @@ def _make_anime(
     )
 
 
+_LISTED_NOT_COMPLETED = ["watching", "plan_to_watch", "on_hold", "dropped"]
+
+
 def _extras(**kwargs) -> str:
     raw = "&".join(f"{k}={v}" for k, v in kwargs.items())
     return urllib.parse.quote(raw, safe="")
@@ -317,100 +320,181 @@ async def test_watched_invalid_user_returns_failure(mock_id, mock_user, client):
 
 
 # ----- Issue 04: unwatched -----
+# MAL stores a count, not which episodes were watched, so unwatching only rolls
+# progress back when it takes back the latest episode watched on MAL.
+
+
+async def _unwatched(client, mock_user, **extras) -> dict:
+    return await _library_event(client, mock_user, VALID_USER, action="unwatched", **extras)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("current_status", _LISTED_NOT_COMPLETED)
 @patch("app.routes.library.get_valid_user")
-@patch(
-    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
-)
-@patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_unwatched_no_video_id_resets_to_plan_to_watch(
-    mock_id, mock_update, mock_user, client
+async def test_unwatched_series_resets_to_plan_to_watch(
+    mock_user, current_status, mal_mocks, resolves_to_mal, client
 ):
-    mock_id.return_value = ("12345", 1)
-    mock_user.return_value = (VALID_USER, None)
+    mal_mocks["get_anime_details"].return_value = _make_anime(current_status, watched=7)
 
-    extras = _extras(action="unwatched")
-    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
-    assert response.status_code == 200
-    data = await response.json
+    data = await _unwatched(client, mock_user)
+
     assert data["success"] is True
-    mock_update.assert_called_once()
-    _, kwargs = mock_update.call_args
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
     assert kwargs["episode"] == 0
     assert kwargs["status"] == "plan_to_watch"
 
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch(
-    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
-)
-@patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_unwatched_single_video_id_decrements_episode(
-    mock_id, mock_update, mock_user, client
+async def test_unwatched_latest_episode_rolls_back_one(
+    mock_user, mal_mocks, resolves_to_mal, client
 ):
-    mock_id.return_value = ("12345", 5)
-    mock_user.return_value = (VALID_USER, None)
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=10)
+    resolves_to_mal.return_value = ("12345", 10)
 
-    extras = _extras(action="unwatched", videoId="mal:12345:5")
-    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
-    assert response.status_code == 200
-    data = await response.json
+    data = await _unwatched(client, mock_user, videoId="mal:12345:10")
+
     assert data["success"] is True
-    mock_update.assert_called_once()
-    _, kwargs = mock_update.call_args
-    assert kwargs["episode"] == 4
+    mal_mocks["update_watch_status"].assert_called_once()
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["episode"] == 9
     assert kwargs["status"] == "watching"
 
 
 @pytest.mark.asyncio
 @patch("app.routes.library.get_valid_user")
-@patch(
-    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
-)
-@patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_unwatched_batch_video_ids_uses_first(
-    mock_id, mock_update, mock_user, client
+async def test_unwatched_episode_one_sets_plan_to_watch(
+    mock_user, mal_mocks, resolves_to_mal, client
 ):
-    mock_id.return_value = ("12345", 3)
-    mock_user.return_value = (VALID_USER, None)
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=1)
+    resolves_to_mal.return_value = ("12345", 1)
 
-    extras = _extras(action="unwatched", videoId="mal:12345:3,mal:12345:4,mal:12345:5")
-    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
-    assert response.status_code == 200
-    data = await response.json
+    data = await _unwatched(client, mock_user, videoId="mal:12345:1")
+
     assert data["success"] is True
-    mock_id.assert_called_once()
-    called_id = mock_id.call_args[0][0]
-    assert called_id == "mal:12345:3"
-    _, kwargs = mock_update.call_args
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["episode"] == 0
+    assert kwargs["status"] == "plan_to_watch"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("episode", [5, 11, 12])
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_episode_other_than_latest_leaves_mal_alone(
+    mock_user, episode, mal_mocks, resolves_to_mal, client
+):
+    """Unwatching ep 5 of 10 can't be shown on MAL; past ep 10 isn't watched."""
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=10)
+    resolves_to_mal.return_value = ("12345", episode)
+
+    data = await _unwatched(client, mock_user, videoId=f"mal:12345:{episode}")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("video_id", ["", "mal:12345:10"])
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_completed_entry_is_never_touched(
+    mock_user, video_id, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("completed", watched=10)
+    resolves_to_mal.return_value = ("12345", 10)
+    extras = {"videoId": video_id} if video_id else {}
+
+    data = await _unwatched(client, mock_user, **extras)
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("video_id", ["", "mal:12345:1"])
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_unlisted_anime_is_never_added(
+    mock_user, video_id, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("")
+    extras = {"videoId": video_id} if video_id else {}
+
+    data = await _unwatched(client, mock_user, **extras)
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_batch_including_latest_rolls_back_to_before_first(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=4)
+    resolves_to_mal.side_effect = [("12345", 3), ("12345", 5)]
+
+    data = await _unwatched(
+        client, mock_user, videoId="mal:12345:3,mal:12345:4,mal:12345:5"
+    )
+
+    assert data["success"] is True
+    assert [c.args[0] for c in resolves_to_mal.call_args_list] == [
+        "mal:12345:3",
+        "mal:12345:5",
+    ]
+    _, kwargs = mal_mocks["update_watch_status"].call_args
     assert kwargs["episode"] == 2
     assert kwargs["status"] == "watching"
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("watched", [2, 6])
 @patch("app.routes.library.get_valid_user")
-@patch(
-    "app.services.mal_service.MalService.update_watch_status", new_callable=AsyncMock
-)
-@patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_unwatched_episode_one_sets_plan_to_watch(
-    mock_id, mock_update, mock_user, client
+async def test_unwatched_batch_missing_latest_leaves_mal_alone(
+    mock_user, watched, mal_mocks, resolves_to_mal, client
 ):
-    mock_id.return_value = ("12345", 1)
-    mock_user.return_value = (VALID_USER, None)
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=watched)
+    resolves_to_mal.side_effect = [("12345", 3), ("12345", 5)]
 
-    extras = _extras(action="unwatched", videoId="mal:12345:1")
-    response = await client.get(f"123/library/anime/mal:12345/{extras}.json")
-    assert response.status_code == 200
-    data = await response.json
+    data = await _unwatched(
+        client, mock_user, videoId="mal:12345:3,mal:12345:4,mal:12345:5"
+    )
+
     assert data["success"] is True
-    mock_update.assert_called_once()
-    _, kwargs = mock_update.call_args
-    assert kwargs["episode"] == 0
-    assert kwargs["status"] == "plan_to_watch"
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_batch_running_into_another_entry_covers_the_rest(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    """A batch ending in a sequel's MAL entry covers the rest of this one."""
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=12)
+    resolves_to_mal.side_effect = [("12345", 10), ("67890", 2)]
+
+    data = await _unwatched(client, mock_user, videoId="tt1:1:10,tt1:1:14")
+
+    assert data["success"] is True
+    mal_mocks["get_anime_details"].assert_called_once()
+    assert mal_mocks["get_anime_details"].call_args.kwargs["anime_id"] == "12345"
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["anime_id"] == "12345"
+    assert kwargs["episode"] == 9
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_unwatched_batch_with_unresolvable_end_uses_first_only(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=4)
+    resolves_to_mal.side_effect = [("12345", 3), (None, -1)]
+
+    data = await _unwatched(client, mock_user, videoId="mal:12345:3,bad:id")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -553,6 +637,7 @@ async def test_unwatched_default_rolls_back_progress(
 ):
     user = _with_setting("library_on_unwatched", value, "rollback")
 
+    mal_mocks["get_anime_details"].return_value = _make_anime("watching", watched=5)
     resolves_to_mal.return_value = ("12345", 5)
 
     data = await _library_event(
@@ -645,7 +730,6 @@ async def test_add_default_adds_as_plan_to_watch(
 
 # ----- Library sync config: remove from library -----
 
-_LISTED_NOT_COMPLETED = ["watching", "plan_to_watch", "on_hold", "dropped"]
 
 
 @pytest.mark.asyncio
