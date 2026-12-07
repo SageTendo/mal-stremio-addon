@@ -341,3 +341,16 @@ async def test_post_unchecked_switch_saves_false(name, db_user, logged_in):
     await _post_configure(logged_in, {})
 
     assert _stored(mock_store)[name] is False
+
+
+@pytest.mark.asyncio
+async def test_get_has_one_save_settings_button(db_user, logged_in):
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    form = re.search(r"<form\b.*?</form>", html, re.S)
+    assert form, "no form on the page"
+    submits = re.findall(
+        r'<button[^>]*type="submit"[^>]*>(.*?)</button>', form.group(0), re.S
+    )
+    assert [" ".join(label.split()) for label in submits] == ["Save settings"]

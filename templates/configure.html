@@ -181,7 +181,7 @@
                 </div>
 
                 <div class="list-group-item bg-dark text-white border-secondary rounded-2 hover-glow">
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                    <div class="d-flex justify-content-between align-items-center gap-3">
                         <label for="nsfw_enabled" class="d-flex align-items-start mb-0">
                             <i class="fa-solid fa-fw fa-user-secret text-danger me-2 mt-1"></i>
                             <span>
@@ -203,7 +203,7 @@
         {% call section_card("Playback Tracking", "Adding anime you watch to MAL") %}
             <div class="list-group list-group-flush">
                 <div class="list-group-item bg-dark text-white border-secondary rounded-2 hover-glow">
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                    <div class="d-flex justify-content-between align-items-center gap-3">
                         <label for="track_unlisted_anime" class="d-flex align-items-start mb-0">
                             <i class="fa-solid fa-fw fa-eye text-primary me-2 mt-1"></i>
                             <span>
@@ -337,9 +337,11 @@
             </details>
         {% endcall %}
 
-        <button class="btn btn-success mt-3" type="submit" value="Submit">
-            Configure Addon
-        </button>
+        {# Stays at the bottom of the screen while the form is in view #}
+        <div class="save-bar d-flex flex-column flex-sm-row align-items-sm-center gap-2">
+            <span id="unsavedChanges" class="small text-muted fst-italic me-sm-auto" aria-live="polite"></span>
+            <button class="btn btn-success" type="submit">Save settings</button>
+        </div>
     </form>
 
     {# Addon URL and install button #}
@@ -401,7 +403,19 @@
     </div>
 
     <script type="text/javascript">
-        // Bootstrap's JS bundle loads after this block, so wait for the page
+        // Show "Unsaved changes" in the save bar while the form differs from how it loaded
+        const configureForm = document.querySelector(".configure-form");
+        const unsavedChanges = document.getElementById("unsavedChanges");
+        const serialiseForm = () => new URLSearchParams(new FormData(configureForm)).toString();
+        const loadedState = serialiseForm();
+
+        function updateUnsavedChanges() {
+            unsavedChanges.textContent = serialiseForm() === loadedState ? "" : "Unsaved changes";
+        }
+
+        configureForm.addEventListener("input", updateUnsavedChanges);
+        configureForm.addEventListener("change", updateUnsavedChanges);
+
         // Show what the selected library sync option does under its dropdown
         function updateLibrarySyncHint(select) {
             const hint = document.getElementById(select.dataset.hintTarget);
@@ -414,6 +428,7 @@
             select.addEventListener("change", () => updateLibrarySyncHint(select));
         });
 
+        // Bootstrap's JS bundle loads after this block, so wait for the page
         document.addEventListener("DOMContentLoaded", () => {
             const select = document.getElementById("library_on_remove");
             const modalElement = document.getElementById("confirmDeleteModal");
@@ -447,8 +462,10 @@
             // Cancel, close button, Escape and backdrop clicks all end here
             modalElement.addEventListener("hidden.bs.modal", () => {
                 if (!confirmed) {
+                    // Setting the value from code fires no change event
                     select.value = previousValue;
                     updateLibrarySyncHint(select);
+                    updateUnsavedChanges();
                 }
             });
         });
@@ -504,6 +521,23 @@
 
         .how-this-works ul {
             padding-left: 1.25rem;
+        }
+
+        .save-bar {
+            position: sticky;
+            bottom: 0;
+            z-index: 1020;
+            margin: 1rem -1rem -1rem;
+            padding: 0.75rem 1rem;
+            background-color: #212529;
+            border-top: 1px solid #6c757d;
+            border-radius: 0 0 0.25rem 0.25rem;
+        }
+
+        @media (max-width: 575.98px) {
+            .save-bar .btn {
+                width: 100%;
+            }
         }
 
         @media (min-width: 768px) {
