@@ -136,7 +136,7 @@
                         Automatically add new anime you watch in Stremio to your MAL "Watching" list.
                         <p class="fst-italic mb-1">Example: Watching "Naruto" for the first time adds it to MAL.</p>
                         <p class="text-muted mb-0">
-                            Applies only when you play an episode. Library Sync actions ignore this setting.
+                            Applies when you play an episode, and when Library Sync marks episodes or a series as watched.
                         </p>
                     </div>
                 </div>
@@ -182,7 +182,8 @@
                         <ul class="ms-3 mb-1">
                             <li><b>Do nothing:</b> Doesn't change your MAL list.</li>
                             <li><b>Sync progress</b> (default): Keeps your MAL watched episode count in sync with Stremio. 
-                                If the anime isn't on your MAL list, it's added as <em>Watching</em>. 
+                                If the anime isn't on your MAL list, it's only added when <b>Track unlisted anime</b> is on
+                                (as <em>Watching</em>, or <em>Completed</em> for a whole series).
                                 Once all episodes are watched, its status changes to <em>Completed</em>.
                             </li>
                         </ul>
@@ -217,8 +218,9 @@
 
                         <h6 class="fw-bold mt-3 mb-1">Playback tracking</h6>
                         <p class="mb-2">
-                            <b>Track unlisted anime</b> only affects playback synchronisation when you play an
-                            episode. It doesn't affect any of the Library actions above.
+                            <b>Track unlisted anime</b> applies when you play an episode and when you mark episodes
+                            or a series as watched: anime not on your MAL list are only added when it's on.
+                            Adding to, removing from and marking unwatched in your Library don't use it.
                         </p>
 
                         <hr class="border-secondary">
@@ -368,7 +370,7 @@
                 "when": "When you mark episodes or a series as watched",
                 "icon": "fa-circle-check text-info",
                 "hints": {
-                    "sync": "Moves your MAL progress up to that episode. A whole series is marked Completed.",
+                    "sync": "Moves your MAL progress up to that episode. A whole series is marked Completed. Anime not on your MAL list are only added if Track unlisted anime is on.",
                     "none": "Your MAL list isn't touched.",
                 },
             },

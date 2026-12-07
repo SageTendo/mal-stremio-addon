@@ -227,6 +227,36 @@ async def test_watched_no_video_id_marks_completed(
 
 
 @pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_watched_series_unlisted_untracked_is_never_added(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("", num_episodes=24)
+    user = VALID_USER | {"track_unlisted_anime": False}
+
+    data = await _library_event(client, mock_user, user, action="watched")
+
+    assert data["success"] is True
+    mal_mocks["update_watch_status"].assert_not_called()
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_watched_series_unlisted_tracked_is_added_as_completed(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    mal_mocks["get_anime_details"].return_value = _make_anime("", num_episodes=24)
+    user = VALID_USER | {"track_unlisted_anime": True}
+
+    data = await _library_event(client, mock_user, user, action="watched")
+
+    assert data["success"] is True
+    _, kwargs = mal_mocks["update_watch_status"].call_args
+    assert kwargs["episode"] == 24
+    assert kwargs["status"] == "completed"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("num_episodes", [0, None])
 @patch("app.routes.library.get_valid_user")
 @patch(
@@ -250,14 +280,15 @@ async def test_watched_no_video_id_unknown_episode_count_skips_write(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("track_unlisted", [True, False])
 @patch("app.routes.library.get_valid_user")
 @patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
 @patch("app.routes.library.handle_content_id", new_callable=AsyncMock)
-async def test_watched_single_video_id_calls_sync(
-    mock_id, mock_sync, mock_user, client
+async def test_watched_single_video_id_syncs_unlisted_only_when_tracked(
+    mock_id, mock_sync, mock_user, track_unlisted, client
 ):
     mock_id.return_value = ("12345", 5)
-    mock_user.return_value = (VALID_USER, None)
+    mock_user.return_value = (VALID_USER | {"track_unlisted_anime": track_unlisted}, None)
     mock_sync.return_value = UpdateStatus.OK
 
     extras = _extras(action="watched", videoId="mal:12345:5")
@@ -268,7 +299,24 @@ async def test_watched_single_video_id_calls_sync(
     mock_sync.assert_called_once()
     _, kwargs = mock_sync.call_args
     assert kwargs["episode"] == 5
-    assert kwargs["sync_unlisted"] is True
+    assert kwargs["sync_unlisted"] is track_unlisted
+
+
+@pytest.mark.asyncio
+@patch("app.routes.library.get_valid_user")
+async def test_watched_without_track_unlisted_saved_does_not_sync_unlisted(
+    mock_user, mal_mocks, resolves_to_mal, client
+):
+    user = {k: v for k, v in VALID_USER.items() if k != "track_unlisted_anime"}
+    resolves_to_mal.return_value = ("12345", 5)
+
+    data = await _library_event(
+        client, mock_user, user, action="watched", videoId="mal:12345:5"
+    )
+
+    assert data["success"] is True
+    _, kwargs = mal_mocks["sync_anime_status"].call_args
+    assert kwargs["sync_unlisted"] is False
 
 
 @pytest.mark.asyncio
@@ -643,11 +691,10 @@ def _with_setting(setting: str, value, default: str) -> dict:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("value", _DEFAULT_LIKE_VALUES)
 @patch("app.routes.library.get_valid_user")
-async def test_watched_default_syncs_progress_ignoring_track_unlisted(
+async def test_watched_default_syncs_progress(
     mock_user, value, mal_mocks, resolves_to_mal, client
 ):
     user = _with_setting("library_on_watched", value, "sync")
-    assert user["track_unlisted_anime"] is False
 
     resolves_to_mal.return_value = ("12345", 5)
 
@@ -659,7 +706,7 @@ async def test_watched_default_syncs_progress_ignoring_track_unlisted(
     mal_mocks["sync_anime_status"].assert_called_once()
     _, kwargs = mal_mocks["sync_anime_status"].call_args
     assert kwargs["episode"] == 5
-    assert kwargs["sync_unlisted"] is True
+    assert kwargs["sync_unlisted"] is False
 
 
 @pytest.mark.asyncio

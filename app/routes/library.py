@@ -33,6 +33,7 @@ class LibraryEvent:
     """A resolved Stremio library event, ready for an action handler."""
 
     settings: dict[str, str]
+    track_unlisted: bool
     token: str
     mal_id: str
     episode: int
@@ -89,6 +90,7 @@ async def addon_library(user_id: str, _meta_type: str, meta_id: str, extras: str
 
         event = LibraryEvent(
             settings=settings,
+            track_unlisted=bool(user.get("track_unlisted_anime", False)),
             token=user.get("access_token", ""),
             mal_id=mal_id,
             episode=episode,
@@ -159,13 +161,17 @@ async def _delete_from_list(event: LibraryEvent) -> bool:
 
 
 async def _on_watched(event: LibraryEvent) -> bool:
-    """Advance MAL progress to the episode, or complete the whole series."""
+    """
+    Advance MAL progress to the episode, or complete the whole series. Like
+    playback sync, anime not on the list are only added when the user tracks
+    unlisted anime.
+    """
     if event.video_id:
         await event.mal.sync_anime_status(
             token=event.token,
             anime_id=event.mal_id,
             episode=event.episode,
-            sync_unlisted=True,
+            sync_unlisted=event.track_unlisted,
         )
         return True
     return await _mark_completed(event)
@@ -224,6 +230,9 @@ async def _unwatched_span(event: LibraryEvent) -> tuple[int, float]:
 async def _mark_completed(event: LibraryEvent) -> bool:
     """Mark every episode watched, with start/finish dates if not already set."""
     anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
+    if not anime.my_list_status and not event.track_unlisted:
+        return True
+
     total_episodes = anime.num_episodes
     if not total_episodes:
         # Unknown length (e.g. still airing): can't honestly complete

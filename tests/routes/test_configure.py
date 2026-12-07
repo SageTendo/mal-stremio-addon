@@ -154,7 +154,16 @@ async def test_get_explains_library_sync(db_user, logged_in):
     html = html_lib.unescape(" ".join((await response.get_data(as_text=True)).split()))
 
     assert "Library Sync" in html
-    assert "It doesn't affect any of the Library actions above" in html
+    assert "Library actions above" not in html
+    assert "Library Sync actions ignore this setting" not in html
+    assert (
+        "<b>Track unlisted anime</b> applies when you play an episode and when you"
+        " mark episodes or a series as watched"
+    ) in html
+    assert (
+        "If the anime isn't on your MAL list, it's only added when"
+        " <b>Track unlisted anime</b> is on"
+    ) in html
     assert "requires a Stremio app that supports sending Library changes" in html
     assert "Adding an anime never changes an entry that's already on your MAL list" in html
     assert (
@@ -195,7 +204,11 @@ def _hint(html: str, setting: str) -> str:
         ("library_on_add", "none", "Your MAL list isn't touched"),
         ("library_on_remove", "delete", "Deletes the MAL entry permanently"),
         ("library_on_remove", "on_hold", "Sets it to On Hold"),
-        ("library_on_watched", "sync", "Moves your MAL progress up"),
+        (
+            "library_on_watched",
+            "sync",
+            "Anime not on your MAL list are only added if Track unlisted anime is on",
+        ),
         (
             "library_on_unwatched",
             "rollback",
