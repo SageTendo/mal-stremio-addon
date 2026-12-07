@@ -32,12 +32,26 @@
 {% endblock %}
 
 
+{# A settings section: heading on the left, muted subtitle on the right, dark gradient body #}
+{% macro section_card(title, subtitle, heading_class="fw-semibold text-info", card_class="") %}
+    <div class="card bg-dark text-white border-0 mb-4 shadow-sm {{ card_class }}">
+        <div class="card-body px-4 py-3 rounded-3 border border-secondary bg-gradient"
+             style="background: linear-gradient(145deg, #1a1a1a, #121212);">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="{{ heading_class }} m-0">{{ title }}</h5>
+                <small class="text-muted fst-italic">{{ subtitle }}</small>
+            </div>
+            {{ caller() }}
+        </div>
+    </div>
+{% endmacro %}
+
 {% block content %}
     {# Description #}
     <div class="card text-left bg-dark text-white">
         <h5 class="card-title">Configure MAL-Stremio Addon</h5>
         <p class="card-text">
-            Below, you can set your addon preferences.
+            Choose what the addon shows in Stremio and how it updates your MyAnimeList.
         </p>
 
         <div class="accordion bg-dark text-white rounded-3 mb-4" id="addonOptionsAccordion">
@@ -257,85 +271,169 @@
     </div>
 
     {# Configuration form #}
-    <form class="d-col p-3 mb-3 border border-secondary rounded-2" action="/configure"
+    <form class="d-col p-3 mb-3 border border-secondary rounded-2 configure-form" action="/configure"
           method="post">
-        <!-- Catalog Config -->
-        <div class="card bg-dark text-white border-0 mt-4 mb-4 shadow-sm">
-            <div class="card-body px-4 py-3 rounded-3 border border-secondary bg-gradient"
-                 style="background: linear-gradient(145deg, #1a1a1a, #121212);">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-semibold text-info m-0">Watchlists to Show</h5>
-                    <small class="text-muted fst-italic">Customize your addon feed</small>
+        <!-- Your Stremio Feed -->
+        {% call section_card("Your Stremio Feed", "What appears in Stremio, and in what order", card_class="mt-4") %}
+            <h6 class="fw-semibold mb-2">Watchlists to Show</h6>
+            <div class="list-group list-group-flush">
+                {% set user_catalogs = user.get('catalogs', None) %}
+                {% set no_catalogs = user_catalogs is none %}
+                <label
+                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
+                    <span>
+                        <i class="fa-solid fa-fw fa-clock text-warning me-2"></i>
+                        Show <span class="text-warning fw-semibold">Plan to Watch</span>
+                    </span>
+                    <input class="form-check-input ms-2" type="checkbox" id="include_plan_to_watch"
+                           name="include_plan_to_watch"
+                           {% if no_catalogs or ("plan_to_watch" in user_catalogs) %}checked{% endif %}>
+                </label>
+
+                <label
+                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
+                    <div>
+                        <i class="fa-solid fa-fw fa-eye text-success me-2"></i>
+                        Show <span class="text-success fw-semibold">Watching</span>
+                    </div>
+                    <input class="form-check-input ms-2" type="checkbox" id="include_watching"
+                           name="include_watching"
+                           {% if no_catalogs or ("watching" in user_catalogs) %}checked{% endif %}>
+                </label>
+
+                <label
+                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
+                    <div>
+                        <i class="fa-solid fa-fw fa-circle-check text-primary me-2"></i>
+                        Show <span class="text-primary fw-semibold">Completed</span>
+                    </div>
+                    <input class="form-check-input ms-2" type="checkbox" id="include_completed"
+                           name="include_completed"
+                           {% if no_catalogs or ("completed" in user_catalogs) %}checked{% endif %}>
+                </label>
+
+                <label
+                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
+                    <div>
+                        <i class="fa-solid fa-fw fa-pause-circle text-info me-2"></i>
+                        Show <span class="text-info fw-semibold">On-Hold</span>
+                    </div>
+                    <input class="form-check-input ms-2" type="checkbox" id="include_on_hold" name="include_on_hold"
+                           {% if no_catalogs or ("on_hold" in user_catalogs) %}checked{% endif %}>
+                </label>
+
+                <label
+                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
+                    <div>
+                        <i class="fa-solid fa-fw fa-xmark-circle text-danger me-2"></i>
+                        Show <span class="text-danger fw-semibold">Dropped</span>
+                    </div>
+                    <input class="form-check-input ms-2" type="checkbox" id="include_dropped" name="include_dropped"
+                           {% if no_catalogs or ("dropped" in user_catalogs) %}checked{% endif %}>
+                </label>
+
+                <label
+                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 hover-glow">
+                    <div>
+                        <i class="fa-solid fa-fw fa-brands fa-pagelines bg-purple me-2" style="color:#C79EEA"></i>
+                        Show <span class="bg-purple fw-semibold" style="color:#C79EEA">Seasonal</span>
+                    </div>
+                    <input class="form-check-input ms-2" type="checkbox" id="include_seasonal" name="include_seasonal"
+                           {% if no_catalogs or ("seasonal" in user_catalogs) %}checked{% endif %}>
+                </label>
+            </div>
+
+            <h6 class="fw-semibold mt-4 mb-2">Sorting and filtering</h6>
+            <div class="list-group list-group-flush">
+                <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                        <label for="sort_watchlist" class="d-flex align-items-start mb-0">
+                            <i class="fa-solid fa-fw fa-arrows-up-down text-warning me-2 mt-1"></i>
+                            <span class="fw-bold">Sort User Watchlists By</span>
+                        </label>
+                        <select id="sort_watchlist" name="sort_watchlist"
+                                class="form-select form-select-sm bg-dark text-white border-secondary">
+                            {% set selected_value = user.get('sort_watchlist') or config.DEFAULT_SORT_OPTION %}
+                            {% for key, value in sort_options.items() %}
+                                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
+                                    {{ key }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="small text-muted mt-2 setting-detail">
+                        Last Updated: most recently updated first. Title: A to Z. Release Date: newest first.
+                        Score: your highest-rated first.
+                    </div>
                 </div>
 
-                <div class="list-group list-group-flush">
-                    {% set user_catalogs = user.get('catalogs', None) %}
-                    {% set no_catalogs = user_catalogs is none %}
-                    <label
-                            class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                        <span>
-                            <i class="fa-solid fa-fw fa-clock text-warning me-2"></i>
-                            Show <span class="text-warning fw-semibold">Plan to Watch</span>
-                        </span>
-                        <input class="form-check-input ms-2" type="checkbox" id="include_plan_to_watch"
-                               name="include_plan_to_watch"
-                               {% if no_catalogs or ("plan_to_watch" in user_catalogs) %}checked{% endif %}>
-                    </label>
+                <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                        <label for="sort_seasonal" class="d-flex align-items-start mb-0">
+                            <i class="fa-solid fa-fw fa-brands fa-pagelines me-2 mt-1" style="color:#C79EEA"></i>
+                            <span class="fw-bold">Sort Seasonal Anime List By</span>
+                        </label>
+                        <select id="sort_seasonal" name="sort_seasonal"
+                                class="form-select form-select-sm bg-dark text-white border-secondary">
+                            {% set selected_value = user.get('sort_seasonal') or config.DEFAULT_SEASONAL_SORT_OPTION %}
+                            {% for key, value in seasonal_sort_options.items() %}
+                                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
+                                    {{ key }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="small text-muted mt-2 setting-detail">
+                        Popularity: how many MAL users have the anime on their list. Score: highest MAL score first.
+                    </div>
+                </div>
 
-                    <label
-                            class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                        <div>
-                            <i class="fa-solid fa-fw fa-eye text-success me-2"></i>
-                            Show <span class="text-success fw-semibold">Watching</span>
-                        </div>
-                        <input class="form-check-input ms-2" type="checkbox" id="include_watching"
-                               name="include_watching"
-                               {% if no_catalogs or ("watching" in user_catalogs) %}checked{% endif %}>
-                    </label>
-
-                    <label
-                            class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                        <div>
-                            <i class="fa-solid fa-fw fa-circle-check text-primary me-2"></i>
-                            Show <span class="text-primary fw-semibold">Completed</span>
-                        </div>
-                        <input class="form-check-input ms-2" type="checkbox" id="include_completed"
-                               name="include_completed"
-                               {% if no_catalogs or ("completed" in user_catalogs) %}checked{% endif %}>
-                    </label>
-
-                    <label
-                            class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                        <div>
-                            <i class="fa-solid fa-fw fa-pause-circle text-info me-2"></i>
-                            Show <span class="text-info fw-semibold">On-Hold</span>
-                        </div>
-                        <input class="form-check-input ms-2" type="checkbox" id="include_on_hold" name="include_on_hold"
-                               {% if no_catalogs or ("on_hold" in user_catalogs) %}checked{% endif %}>
-                    </label>
-
-                    <label
-                            class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                        <div>
-                            <i class="fa-solid fa-fw fa-xmark-circle text-danger me-2"></i>
-                            Show <span class="text-danger fw-semibold">Dropped</span>
-                        </div>
-                        <input class="form-check-input ms-2" type="checkbox" id="include_dropped" name="include_dropped"
-                               {% if no_catalogs or ("dropped" in user_catalogs) %}checked{% endif %}>
-                    </label>
-
-                    <label
-                            class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 hover-glow">
-                        <div>
-                            <i class="fa-solid fa-fw fa-brands fa-pagelines bg-purple me-2" style="color:#C79EEA"></i>
-                            Show <span class="bg-purple fw-semibold" style="color:#C79EEA">Seasonal</span>
-                        </div>
-                        <input class="form-check-input ms-2" type="checkbox" id="include_seasonal" name="include_seasonal"
-                               {% if no_catalogs or ("seasonal" in user_catalogs) %}checked{% endif %}>
-                    </label>
+                <div class="list-group-item bg-dark text-white border-secondary rounded-2 hover-glow">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                        <label for="nsfw_enabled" class="d-flex align-items-start mb-0">
+                            <i class="fa-solid fa-fw fa-user-secret text-danger me-2 mt-1"></i>
+                            <span>
+                                <span class="fw-bold">Show NSFW anime</span>
+                                <small class="d-block text-muted">Includes NSFW anime in your catalogs and searches</small>
+                            </span>
+                        </label>
+                        <select id="nsfw_enabled" name="nsfw_enabled"
+                                class="form-select form-select-sm bg-dark text-white border-secondary">
+                            {% set selected_value = user.get('nsfw_enabled', False) %}
+                            <option value="false" {% if selected_value == False %}selected{% endif %}>Disabled</option>
+                            <option value="true" {% if selected_value == True %}selected{% endif %}>Enabled</option>
+                        </select>
+                    </div>
                 </div>
             </div>
-        </div>
+        {% endcall %}
+
+        <!-- Playback Tracking -->
+        {% call section_card("Playback Tracking", "Adding anime you watch to MAL") %}
+            <div class="list-group list-group-flush">
+                <div class="list-group-item bg-dark text-white border-secondary rounded-2 hover-glow">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                        <label for="track_unlisted_anime" class="d-flex align-items-start mb-0">
+                            <i class="fa-solid fa-fw fa-eye text-primary me-2 mt-1"></i>
+                            <span>
+                                <span class="fw-bold">Track unlisted anime</span>
+                                <small class="d-block text-muted">Adds anime that aren't on your MAL list yet when you watch them</small>
+                            </span>
+                        </label>
+                        <select id="track_unlisted_anime" name="track_unlisted_anime"
+                                class="form-select form-select-sm bg-dark text-white border-secondary">
+                            {% set selected_value = user.get('track_unlisted_anime', False) %}
+                            <option value="false" {% if selected_value == False %}selected{% endif %}>Disabled</option>
+                            <option value="true" {% if selected_value == True %}selected{% endif %}>Enabled</option>
+                        </select>
+                    </div>
+                    <div class="small text-info mt-2 setting-detail">
+                        Applies when you play an episode and when you mark episodes watched.
+                        Adding, removing and marking unwatched don't use it.
+                    </div>
+                </div>
+            </div>
+        {% endcall %}
 
         <!-- Library Sync -->
         {% set library_actions = [
@@ -386,109 +484,50 @@
                 "note": "Completed entries are never changed.",
             },
         ] %}
-        <div class="card bg-dark text-white border-0 mb-4 shadow-sm library-sync">
-            <div class="card-body px-4 py-3 rounded-3 border border-secondary bg-gradient"
-                 style="background: linear-gradient(145deg, #1a1a1a, #121212);">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold text-library-sync m-0">Library Sync</h5>
-                    <small class="text-muted fst-italic">What your Stremio Library does on MAL</small>
-                </div>
-
-                <div class="list-group list-group-flush">
-                    {% for action in library_actions %}
-                        {% set setting = action.setting %}
-                        {% set selected_value = library_settings[setting] %}
-                        <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
-                            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                                <label for="{{ setting }}" class="d-flex align-items-start mb-0">
-                                    <i class="fa-solid fa-fw {{ action.icon }} me-2 mt-1"></i>
-                                    <span>
-                                        <span class="fw-bold">{{ action.title }}</span>
-                                        <small class="d-block text-muted">{{ action.when }}</small>
-                                    </span>
-                                </label>
-                                <select id="{{ setting }}" name="{{ setting }}"
-                                        class="form-select form-select-sm bg-dark text-white border-secondary library-sync-select"
-                                        data-hint-target="{{ setting }}_hint">
-                                    {% for option_label, value in library_sync_options[setting].items() %}
-                                        <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}
-                                                data-hint="{{ action.hints[value] }}">
-                                            {{ option_label }}
-                                        </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div id="{{ setting }}_hint"
-                                 class="small mt-2 library-sync-detail {{ 'text-danger' if selected_value == 'delete' else 'text-info' }}">
-                                {{ action.hints[selected_value] }}
-                            </div>
-                            {% if action.note %}
-                                <div class="small text-muted library-sync-detail">
-                                    <i class="fa-solid fa-shield-halved me-1"></i>{{ action.note }}
-                                </div>
-                            {% endif %}
+        {% call section_card("Library Sync", "What your Stremio Library does on MAL",
+                             heading_class="fw-bold text-library-sync", card_class="library-sync") %}
+            <div class="list-group list-group-flush">
+                {% for action in library_actions %}
+                    {% set setting = action.setting %}
+                    {% set selected_value = library_settings[setting] %}
+                    <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                            <label for="{{ setting }}" class="d-flex align-items-start mb-0">
+                                <i class="fa-solid fa-fw {{ action.icon }} me-2 mt-1"></i>
+                                <span>
+                                    <span class="fw-bold">{{ action.title }}</span>
+                                    <small class="d-block text-muted">{{ action.when }}</small>
+                                </span>
+                            </label>
+                            <select id="{{ setting }}" name="{{ setting }}"
+                                    class="form-select form-select-sm bg-dark text-white border-secondary library-sync-select"
+                                    data-hint-target="{{ setting }}_hint">
+                                {% for option_label, value in library_sync_options[setting].items() %}
+                                    <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}
+                                            data-hint="{{ action.hints[value] }}">
+                                        {{ option_label }}
+                                    </option>
+                                {% endfor %}
+                            </select>
                         </div>
-                    {% endfor %}
-                </div>
+                        <div id="{{ setting }}_hint"
+                             class="small mt-2 setting-detail {{ 'text-danger' if selected_value == 'delete' else 'text-info' }}">
+                            {{ action.hints[selected_value] }}
+                        </div>
+                        {% if action.note %}
+                            <div class="small text-muted setting-detail">
+                                <i class="fa-solid fa-shield-halved me-1"></i>{{ action.note }}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
             </div>
-        </div>
-
-        <!-- Sorting -->
-        <label for="sort_watchlist">Sort User Watchlists By:</label>
-        <select id="sort_watchlist" name="sort_watchlist" class="form-control-plaintext bg-dark text-white"
-                aria-label="Default select example">
-            {% set selected_value = user.get('sort_watchlist') or config.DEFAULT_SORT_OPTION %}
-            {% for key, value in sort_options.items() %}
-                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
-                    {{ key }}
-                </option>
-            {% endfor %}
-        </select>
-
-        <br>
-        <!-- Seasonal Sorting -->
-        <label for="sort_seasonal">Sort Seasonal Anime List By:</label>
-        <select id="sort_seasonal" name="sort_seasonal" class="form-control-plaintext bg-dark text-white"
-                aria-label="Default select example">
-            {% set selected_value = user.get('sort_seasonal') or config.DEFAULT_SEASONAL_SORT_OPTION %}
-            {% for key, value in seasonal_sort_options.items() %}
-                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
-                    {{ key }}
-                </option>
-            {% endfor %}
-        </select>
-
-        <br>
-        <!-- Track Unlisted Anime -->
-        <label for="track_unlisted">Track unlisted anime:</label>
-        <select id="track_unlisted_anime" name="track_unlisted_anime" class="form-control-plaintext bg-dark text-white"
-                aria-label="Default select example">
-            {% set selected_value = user.get('track_unlisted_anime', False) %}
-            <option value="false" {% if selected_value == False %}selected{% endif %}>Disabled</option>
-            <option value="true" {% if selected_value == True %}selected{% endif %}>Enabled</option>
-        </select>
-
-        <br>
-        <!-- Show NSFW Anime -->
-        <label for="nsfw_enabled">Show NSFW anime:</label>
-        <select id="nsfw_enabled" name="nsfw_enabled" class="form-control-plaintext bg-dark text-white"
-            aria-label="Default select example">
-            {% set selected_value = user.get('nsfw_enabled', False) %}
-            <option value="false" {% if selected_value==False %}selected{% endif %}>Disabled</option>
-            <option value="true" {% if selected_value==True %}selected{% endif %}>Enabled</option>
-        </select>
+        {% endcall %}
 
         <button class="btn btn-success mt-3" type="submit" value="Submit">
             Configure Addon
         </button>
     </form>
-
-    <div class="note mt-3 mb-3">
-        <strong>No Content Showing?</strong>
-        <br>
-        If no content is being displayed, it could be the result of your session expiring.
-        Log in again with MyAnimeList or 'Refresh MAL' on the addon webpage.
-    </div>
 
     {# Addon URL and install button #}
     <div class="d-flex flex-column flex-md-row align-items-stretch mb-3">
@@ -508,6 +547,13 @@
                 Open in Stremio
             </button>
         </div>
+    </div>
+
+    <div class="note mt-3 mb-3">
+        <strong>No Content Showing?</strong>
+        <br>
+        If no content is being displayed, it could be the result of your session expiring.
+        Log in again with MyAnimeList or 'Refresh MAL' on the addon webpage.
     </div>
 
     {# Confirmation for "Remove from MAL list": only guards against misclicks #}
@@ -634,17 +680,17 @@
             color: #FF79C6;
         }
 
-        .library-sync .form-select {
+        .configure-form .form-select {
             background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
         }
 
         /* Line hints and notes up with the action title, past the icon */
-        .library-sync-detail {
+        .setting-detail {
             padding-left: calc(1.25em + 0.5rem);
         }
 
         @media (min-width: 768px) {
-            .library-sync .form-select {
+            .configure-form .form-select {
                 width: 14rem;
                 flex-shrink: 0;
             }
