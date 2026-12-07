@@ -48,7 +48,7 @@ def _stored(mock_store) -> dict:
 SPEC_SETTINGS = {
     "library_on_add": (["none", "plan_to_watch", "watching"], "plan_to_watch"),
     "library_on_remove": (
-        ["none", "completed", "dropped", "on_hold", "delete"],
+        ["none", "dropped", "on_hold", "delete"],
         "none",
     ),
     "library_on_watched": (["none", "sync"], "sync"),
@@ -203,3 +203,28 @@ async def test_get_shows_hint_for_selected_option(
     html = await response.get_data(as_text=True)
 
     assert expected in _hint(html, setting)
+
+
+@pytest.mark.asyncio
+async def test_post_completed_remove_option_is_no_longer_accepted(db_user, logged_in):
+    _, mock_store = db_user
+
+    await _post_configure(logged_in, {"library_on_remove": "completed"})
+
+    assert _stored(mock_store)["library_on_remove"] == "none"
+
+
+@pytest.mark.asyncio
+async def test_get_has_no_completed_remove_option(db_user, logged_in):
+    user, _ = db_user
+    user["library_on_remove"] = "completed"  # saved before the option was removed
+
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    select = re.search(
+        r'<select[^>]*name="library_on_remove"[^>]*>(.*?)</select>', html, re.S
+    )
+    assert select, "no library_on_remove dropdown on the page"
+    assert 'value="completed"' not in select.group(1)
+    assert _selected_option(html, "library_on_remove") == "none"

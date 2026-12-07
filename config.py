@@ -107,7 +107,6 @@ LIBRARY_SYNC_OPTIONS = {
     },
     "library_on_remove": {
         "Do nothing": "none",
-        "Completed": "completed",
         "Dropped": "dropped",
         "On Hold": "on_hold",
         "Remove from MAL list": "delete",

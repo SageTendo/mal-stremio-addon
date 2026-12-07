@@ -7,7 +7,6 @@ from typing import cast
 
 from mal import (
     USER_ANIME_STATUS,
-    Anime,
     BadRequestError,
     ForbiddenError,
     HTTPError,
@@ -126,8 +125,8 @@ async def _on_library_remove(event: LibraryEvent) -> bool:
     """
     Apply the user's remove option to the anime's MAL entry. Dropped and On
     Hold change only the status, keeping episodes watched, score and dates;
-    Completed works like marking the whole series watched; delete removes the
-    entry. Anime not on the list and completed entries are never touched.
+    delete removes the entry. Anime not on the list and completed entries are
+    never touched.
     """
     anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
     list_status = anime.my_list_status
@@ -136,8 +135,6 @@ async def _on_library_remove(event: LibraryEvent) -> bool:
         return True
 
     option = event.settings["library_on_remove"]
-    if option == "completed":
-        return await _mark_completed(event, anime)
     if option == "delete":
         return await _delete_from_list(event)
     if option in _REMOVE_STATUSES:
@@ -167,8 +164,7 @@ async def _on_watched(event: LibraryEvent) -> bool:
             sync_unlisted=True,
         )
         return True
-    anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
-    return await _mark_completed(event, anime)
+    return await _mark_completed(event)
 
 
 async def _on_unwatched(event: LibraryEvent) -> bool:
@@ -183,8 +179,9 @@ async def _on_unwatched(event: LibraryEvent) -> bool:
     return True
 
 
-async def _mark_completed(event: LibraryEvent, anime: Anime) -> bool:
+async def _mark_completed(event: LibraryEvent) -> bool:
     """Mark every episode watched, with start/finish dates if not already set."""
+    anime = await event.mal.get_anime_details(anime_id=event.mal_id, token=event.token)
     total_episodes = anime.num_episodes
     if not total_episodes:
         # Unknown length (e.g. still airing): can't honestly complete
