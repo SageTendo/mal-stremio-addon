@@ -128,6 +128,39 @@ async def test_handle_mapped_movie_imdb_id_without_season_episode_resolves_as_ep
 
 
 # ----- Content Sync / Route Tests -----
+@pytest.fixture(autouse=True)
+def mock_mark_legacy_install():
+    with patch("app.routes.content_sync.mark_legacy_install") as mock_mark:
+        yield mock_mark
+
+
+@pytest.mark.asyncio
+@patch("app.services.mal_service.MalService.sync_anime_status", new_callable=AsyncMock)
+@patch("app.routes.content_sync.get_valid_user")
+async def test_legacy_sync_flags_user_as_legacy_install(
+    mock_user, mock_sync, mock_mark_legacy_install, client
+):
+    mock_user.return_value = {"access_token": "t"}, None
+    mock_sync.return_value = UpdateStatus.OK
+
+    response = await client.get("123/subtitles/anime/mal:12345.json")
+
+    assert response.status_code == 200
+    mock_mark_legacy_install.assert_called_once_with("123")
+
+
+@pytest.mark.asyncio
+@patch("app.routes.content_sync.get_valid_user")
+async def test_legacy_sync_invalid_user_is_not_flagged(
+    mock_user, mock_mark_legacy_install, client
+):
+    mock_user.return_value = {}, "No user found. Please re-login to MyAnimeList."
+
+    await client.get("123/subtitles/anime/mal:12345.json")
+
+    mock_mark_legacy_install.assert_not_called()
+
+
 @pytest.mark.asyncio
 @patch("app.services.mal_service.MalService.get_anime_details")
 @patch("app.services.mal_service.MalService.update_watch_status")

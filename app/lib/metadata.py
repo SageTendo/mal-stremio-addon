@@ -42,3 +42,22 @@ def parse_background(background_objects: list[str]):
         else 0
     )
     return background_objects[index]
+
+
+def parse_query_params(extra: str | None) -> dict:
+    """
+    Converts:
+        "genre=Action&search=batman&skip=20"
+    into:
+        {"genre": "Action", "search": "batman", "skip": "20"}
+    """
+    if not extra:
+        return {}
+
+    filters = {}
+    for part in extra.split("&"):
+        if "=" not in part:
+            continue
+        key, value = part.split("=", 1)
+        filters[key] = value
+    return filters
