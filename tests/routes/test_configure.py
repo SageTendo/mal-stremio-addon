@@ -565,3 +565,31 @@ async def test_get_checks_saved_watchlists(saved, expected, db_user, logged_in):
     response = await logged_in.get("/configure")
 
     assert _checked_watchlists(await response.get_data(as_text=True)) == expected
+
+
+def _label_for(html: str, control_id: str) -> str:
+    """The visible text of the <label> attached to a control."""
+    labels = re.findall(
+        rf'<label[^>]*for="{control_id}"[^>]*>(.*?)</label>', html, re.S
+    )
+    assert len(labels) == 1, f"expected one label for {control_id!r}, got {labels}"
+    text = re.sub(r"<[^>]+>", " ", labels[0])
+    return " ".join(html_lib.unescape(text).split())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "setting, when",
+    [
+        ("library_on_add", "When you add an anime to your Stremio Library"),
+        ("library_on_remove", "When you remove an anime from your Stremio Library"),
+        ("library_on_watched", "When you mark episodes or a series as watched"),
+        ("library_on_unwatched", "When you mark episodes or a series as unwatched"),
+    ],
+)
+async def test_library_sync_dropdowns_are_labelled_with_when_sentence(
+    setting, when, db_user, logged_in
+):
+    response = await logged_in.get("/configure")
+
+    assert _label_for(await response.get_data(as_text=True), setting) == when
