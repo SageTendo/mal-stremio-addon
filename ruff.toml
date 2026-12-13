@@ -2,7 +2,7 @@
 # Compatible with Ruff v0.9.3
 
 # Target Python version
-target-version = "py39"
+target-version = "py312"
 
 # Rule sets
 lint.select = [

@@ -1,6 +1,3 @@
-import asyncio
-from typing import Optional
-
 import aiohttp
 
 import config
@@ -9,7 +6,7 @@ from app.services.db import get_cache, set_cache
 
 class CinemetaService:
     def __init__(self):
-        self._client: Optional[aiohttp.ClientSession] = None
+        self._client: aiohttp.ClientSession | None = None
 
     async def start(self):
         if self._client:
@@ -22,7 +19,7 @@ class CinemetaService:
             await self._client.close()
             self._client = None
 
-    async def get_season_episode_videos(self, imdb_id: str) -> Optional[list[dict]]:
+    async def get_season_episode_videos(self, imdb_id: str) -> list[dict] | None:
         """
         Fetch an IMDB title's per-episode season/episode data from Cinemeta,
         cached by IMDB id via the DB backend. Returns None if the title isn't
@@ -45,7 +42,7 @@ class CinemetaService:
                 if response.status != 200:
                     return None
                 data = await response.json(content_type=None)
-        except (aiohttp.ClientError, asyncio.TimeoutError):
+        except (TimeoutError, aiohttp.ClientError):
             return None
 
         videos = (data.get("meta") or {}).get("videos") or []
@@ -58,7 +55,7 @@ def compute_per_season_counts(
     videos: list[dict],
     from_season: int,
     from_episode: int,
-    next_from_season: Optional[int] = None,
+    next_from_season: int | None = None,
 ) -> list[int]:
     """Real per-season episode counts for the season range owned by one
     Kitsu/MAL entry, from Cinemeta's videos list for the shared IMDB title."""
@@ -91,7 +88,7 @@ def place_episode(
     per_season_counts: list[int],
     non_imdb_episodes: frozenset,
     absolute_episode: int,
-) -> Optional[tuple[int, int]]:
+) -> tuple[int, int] | None:
     """Place an absolute (Kitsu/MAL-numbered) episode into its correct IMDB
     season/episode using real per-season counts, skipping episodes that don't
     correspond to any IMDB-tracked episode. Returns None when there's nothing
@@ -143,7 +140,7 @@ def unplace_episode(
     non_imdb_episodes: frozenset,
     season: int,
     episode: int,
-) -> Optional[int]:
+) -> int | None:
     """Inverse of place_episode: given a real IMDB season/episode, recover the
     absolute (Kitsu/MAL-numbered) episode number."""
     if not per_season_counts:

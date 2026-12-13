@@ -1,7 +1,6 @@
 import json
 import sqlite3
 from datetime import datetime, timedelta
-from typing import Optional
 
 from app.db import DBBackend
 from config import Config
@@ -64,7 +63,7 @@ class _SQLiteBackend(DBBackend):
         data["nsfw_enabled"] = bool(data.get("nsfw_enabled"))
         return data
 
-    def get_user(self, user_id: str) -> Optional[dict]:
+    def get_user(self, user_id: str) -> dict | None:
         with self._connect() as con:
             row = con.execute(
                 "SELECT * FROM users WHERE uid = ?", (user_id,)
@@ -95,7 +94,7 @@ class _SQLiteBackend(DBBackend):
         except sqlite3.Error:
             return False
 
-    def get_cache(self, key: str) -> Optional[dict]:
+    def get_cache(self, key: str) -> dict | None:
         with self._connect() as con:
             row = con.execute(
                 "SELECT value, expires_at FROM cache WHERE key = ?", (key,)

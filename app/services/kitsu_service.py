@@ -2,7 +2,6 @@ import os
 import re
 from datetime import datetime
 from math import ceil
-from typing import Optional
 
 import kitsu
 import Levenshtein
@@ -29,7 +28,7 @@ KITSU_CLIENT_SECRET = os.environ.get("KITSU_SECRET")
 
 class KitsuService:
     def __init__(self):
-        self._client: Optional[kitsu.Client] = None
+        self._client: kitsu.Client | None = None
 
     async def start(self):
         if self._client:
@@ -66,7 +65,7 @@ class KitsuService:
 
     async def get_anime_by_title(
         self, query: str, *, include_nsfw: bool = False
-    ) -> Optional[kitsu.Anime]:
+    ) -> kitsu.Anime | None:
         if not self._client:
             raise RuntimeError("Kitsu client not initialized")
 
@@ -82,8 +81,8 @@ class KitsuService:
         return self._best_match_by_title(results, query)
 
     async def _get_video_metadata(
-        self, anime: kitsu.Anime, cinemeta_service: Optional[CinemetaService] = None
-    ) -> Optional[list[dict]]:
+        self, anime: kitsu.Anime, cinemeta_service: CinemetaService | None = None
+    ) -> list[dict] | None:
         mapping = resolve_outbound(kitsu_id=int(anime.id))
         season_episode_for = await self._season_episode_resolver(
             mapping, cinemeta_service
@@ -168,7 +167,7 @@ class KitsuService:
     async def _season_episode_resolver(
         self,
         mapping: ResolvedMapping,
-        cinemeta_service: Optional[CinemetaService],
+        cinemeta_service: CinemetaService | None,
     ):
         """
         Returns a function placing an absolute (Kitsu-numbered) episode into
@@ -176,7 +175,7 @@ class KitsuService:
         counts when available for the IMDB branch, falling back to the flat
         starting-episode-offset rule otherwise.
         """
-        per_season_counts: Optional[list[int]] = None
+        per_season_counts: list[int] | None = None
         if mapping.source == "imdb" and cinemeta_service is not None:
             videos = await cinemeta_service.get_season_episode_videos(
                 mapping.identifier
@@ -206,7 +205,7 @@ class KitsuService:
 
     def _best_match_by_title(
         self, results: list[kitsu.Anime], query: str
-    ) -> Optional[kitsu.Anime]:
+    ) -> kitsu.Anime | None:
         if not results:
             return None
 
@@ -232,9 +231,9 @@ class KitsuService:
         title: str,
         episode_number: int,
         season: int = 1,
-        thumbnail: Optional[str],
-        overview: Optional[str],
-        release: Optional[datetime],
+        thumbnail: str | None,
+        overview: str | None,
+        release: datetime | None,
     ) -> dict:
         return {
             "id": video_id,
@@ -255,7 +254,7 @@ class KitsuService:
         catalog_type: str = "anime",
         catalog_id: str = "plan_to_watch",
         transport_url: str = "",
-        cinemeta_service: Optional[CinemetaService] = None,
+        cinemeta_service: CinemetaService | None = None,
     ):
         """
         Convert kitsu anime item to a valid Stremio meta format
@@ -278,11 +277,11 @@ class KitsuService:
             catalog_id,
         )
 
-        mean_score: Optional[str] = None
+        mean_score: str | None = None
         if score := anime.average_rating:
             mean_score = str(score)
 
-        start_date: Optional[str] = None
+        start_date: str | None = None
         if anime.start_date:
             start_date = str(anime.start_date.year)
             start_date += "-"
@@ -299,7 +298,7 @@ class KitsuService:
             "unknown",
             "music",
         ]
-        media_type: Optional[str] = None
+        media_type: str | None = None
         if anime.subtype:
             if anime.subtype.lower() in valid_series_types:
                 media_type = "series"
