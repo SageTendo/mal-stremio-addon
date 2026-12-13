@@ -14,33 +14,65 @@
     <title>
         MAL-Stremio Addon
     </title>
+    {% include "_theme.html" %}
 </head>
 
-<body class="container bg-dark text-white">
-    {% block header %}{% endblock %}
-    <div class="d-row" style="left: 0; margin-top: 80px;">
+<body>
+    <nav class="navbar fixed-top app-nav" aria-label="Main">
+        <div class="app-nav-inner">
+            <a class="brand" href="/">
+                <span class="brand-mark" aria-hidden="true">M</span>MAL-Stremio
+            </a>
+            {% if user %}
+                {% set display_name = user.get('name') or ('MAL user ' ~ user.get('uid')) %}
+                <div class="dropdown">
+                    <button class="account-btn" type="button" id="accountMenu" data-bs-toggle="dropdown"
+                            aria-expanded="false" aria-label="Account: {{ display_name }}">
+                        {% if user.get('picture') %}
+                            <img src="{{ user.get('picture') }}" alt="" class="avatar" width="28" height="28">
+                        {% else %}
+                            <span class="avatar avatar-initial" aria-hidden="true">{{ display_name[:1] | upper }}</span>
+                        {% endif %}
+                        <span class="account-name">{{ display_name }}</span>
+                        <i class="fa-solid fa-chevron-down account-chevron" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end account-menu" aria-labelledby="accountMenu">
+                        <li class="account-menu-head">
+                            <span class="setting-title">{{ display_name }}</span>
+                            <span class="setting-desc">Connected to MyAnimeList</span>
+                        </li>
+                        <li><a class="dropdown-item" href="{{ url_for('auth.refresh_token') }}">
+                            <i class="fa-solid fa-fw fa-rotate me-2" aria-hidden="true"></i>Refresh token</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item menu-danger" href="{{ url_for('auth.logout') }}">
+                            <i class="fa-solid fa-fw fa-right-from-bracket me-2" aria-hidden="true"></i>Log out</a></li>
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
+    </nav>
+    <main class="page">
         {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}
-        {% if messages %}
-        <div class="alert alert-{{ category }} alert-dismissible fade show" style="opacity: 75%;" role="alert">
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
             {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
-        {% endif %}
         {% endfor %}
         {% endwith %}
 
         <!-- TODO: Remove this warning once the streaming and metadata functionality is fully implemented -->
-        <div class="container alert alert-warning alert-dismissible fade show" role="alert">
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
             ⚠️ Streaming and metadata functionality in MAL-Stremio is currently limited.
             <a href="https://github.com/SageTendo/mal-stremio-addon/issues/120" target="_blank">
                 See GitHub Issue for more information.
             </a>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
 
         {% block content %}
         {% endblock %}
-    </div>
+    </main>
     <script type="text/javascript">
         function copy_to_clipboard() {
             let copyText = document.getElementById("manifest_url");

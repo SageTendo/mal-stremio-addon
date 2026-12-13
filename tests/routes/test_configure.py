@@ -368,3 +368,41 @@ async def test_get_preselects_default_sort_when_unset(
     html = await response.get_data(as_text=True)
 
     assert _selected_option(html, select_name) == default
+
+
+def _links(html: str) -> dict[str, str]:
+    """Each link's visible text (whitespace collapsed) mapped to its href."""
+    links = {}
+    for attrs, inner in re.findall(r"<a\b([^>]*)>(.*?)</a>", html, re.S):
+        href = re.search(r'href="([^"]*)"', attrs)
+        text = " ".join(html_lib.unescape(re.sub(r"<[^>]+>", " ", inner)).split())
+        if href and text:
+            links[text] = href.group(1)
+    return links
+
+
+@pytest.mark.asyncio
+async def test_header_shows_account_name_and_actions(db_user, logged_in):
+    text = await _page_text(logged_in)
+    response = await logged_in.get("/configure")
+    links = _links(await response.get_data(as_text=True))
+
+    assert "tester" in text
+    assert "Connected to MyAnimeList" in text
+    assert links.get("Refresh token") == "/refresh"
+    assert links.get("Log out") == "/logout"
+
+
+@pytest.mark.asyncio
+async def test_header_falls_back_for_user_without_name_or_picture(db_user, logged_in):
+    user, _ = db_user
+    del user["name"]
+    del user["picture"]
+
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+    text = await _page_text(logged_in)
+
+    assert response.status_code == 200
+    assert "MAL user 123" in text
+    assert not re.search(r'<img\b[^>]*src="(None)?"', html)
