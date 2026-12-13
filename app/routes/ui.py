@@ -10,6 +10,7 @@ from quart import (
 )
 
 import config
+from app.lib.library_settings import resolve_library_settings
 from app.services.db import get_user, store_user
 from config import Config
 
@@ -59,18 +60,6 @@ async def configure(user_id: str = ""):
             return redirect(url_for("ui.index"))
 
         await flash("Addon options configured.", "success")
-        r = await make_response(
-            await render_template(
-                "configure.html",
-                user=user,
-                sort_options=config.SORT_OPTIONS,
-                seasonal_sort_options=config.SEASONAL_SORT_OPTIONS,
-                manifest_url=manifest_url,
-                manifest_magnet=manifest_magnet,
-            )
-        )
-        r.headers["Cache-Control"] = "private, max-age=3600, stale-while-revalidate=600"
-        return r
 
     r = await make_response(
         await render_template(
@@ -78,6 +67,8 @@ async def configure(user_id: str = ""):
             user=user,
             sort_options=config.SORT_OPTIONS,
             seasonal_sort_options=config.SEASONAL_SORT_OPTIONS,
+            library_sync_options=config.LIBRARY_SYNC_OPTIONS,
+            library_settings=resolve_library_settings(user),
             manifest_url=manifest_url,
             manifest_magnet=manifest_magnet,
         )
@@ -127,4 +118,6 @@ def __handle_addon_options(addon_config_options):
         options["catalogs"].append("dropped")
     if addon_config_options.get("include_seasonal"):
         options["catalogs"].append("seasonal")
+
+    options |= resolve_library_settings(addon_config_options)
     return options

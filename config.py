@@ -35,6 +35,8 @@ class Config:
 
     # Env dependent configs
     if DEBUG in ["1", True, "True"]:  # Local development
+        # Pick up template edits on refresh; uvicorn's reloader only watches .py files
+        TEMPLATES_AUTO_RELOAD = True
         PROTOCOL = "http"
         REDIRECT_URL = f"{FLASK_HOST}:{FLASK_PORT}"
     else:  # Production environment
@@ -92,4 +94,29 @@ DEFAULT_SEASONAL_SORT_OPTION = "anime_num_list_users"
 SEASONAL_SORT_OPTIONS = {
     "Score": "anime_score",
     "Popularity": "anime_num_list_users",
+}
+
+# Library sync: what each Stremio library action does on MAL. Every setting is
+# stored as one of its option values; "none" means "do nothing" and is never
+# stored as null (null/missing means "never set, use the default").
+LIBRARY_SYNC_OPTIONS = {
+    "library_on_add": {
+        "Do nothing": "none",
+        "Plan to Watch": "plan_to_watch",
+        "Watching": "watching",
+    },
+    "library_on_remove": {
+        "Do nothing": "none",
+        "Dropped": "dropped",
+        "On Hold": "on_hold",
+        "Remove from MAL list": "delete",
+    },
+    "library_on_watched": {"Do nothing": "none", "Sync progress": "sync"},
+    "library_on_unwatched": {"Do nothing": "none", "Roll back progress": "rollback"},
+}
+LIBRARY_SYNC_DEFAULTS = {
+    "library_on_add": "plan_to_watch",
+    "library_on_remove": "none",
+    "library_on_watched": "sync",
+    "library_on_unwatched": "rollback",
 }

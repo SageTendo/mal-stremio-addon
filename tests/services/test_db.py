@@ -1,9 +1,11 @@
 import datetime
+import re
 import sqlite3
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import mongomock
 import pytest
+from mal import Anime
 
 from app.db.mongo import _MongoBackend
 from app.db.sqlite import _SQLiteBackend
@@ -307,3 +309,108 @@ def test_invalid_mal_session_expired(mock_get_user):
     user, error = get_valid_user("123")
     assert error == "MAL session expired. Please refresh or login again."
     assert not user
+
+
+# ── Library sync settings ─────────────────────────────────────────────────────
+
+_LIBRARY_SETTINGS = {
+    "library_on_add": "none",
+    "library_on_remove": "dropped",
+    "library_on_watched": "none",
+    "library_on_unwatched": "none",
+}
+
+
+def test_backend_round_trips_library_settings(backend):
+    assert backend.store_user({"id": "123", **_LIBRARY_SETTINGS}) is True
+
+    stored = backend.get_user("123")
+    for field, value in _LIBRARY_SETTINGS.items():
+        assert stored[field] == value, field
+
+
+def test_backend_token_refresh_keeps_library_settings(backend):
+    backend.store_user({"id": "123", "access_token": "old", **_LIBRARY_SETTINGS})
+
+    # Same shape as the token-only update stored by the /refresh route
+    assert backend.store_user(
+        {
+            "id": "123",
+            "access_token": "new",
+            "refresh_token": "new-refresh",
+            "expires_in": 3600,
+            "last_updated": datetime.datetime.utcnow(),
+        }
+    )
+
+    stored = backend.get_user("123")
+    assert stored["access_token"] == "new"
+    for field, value in _LIBRARY_SETTINGS.items():
+        assert stored[field] == value, field
+
+
+def test_sqlite_migration_adds_library_settings_as_null(legacy_db_path):
+    for field in _LIBRARY_SETTINGS:
+        assert field not in _user_table_columns(legacy_db_path)
+
+    backend = _open_backend(legacy_db_path)
+
+    user = backend.get_user("123")
+    for field in _LIBRARY_SETTINGS:
+        assert field in _user_table_columns(legacy_db_path)
+        assert user[field] is None, field
+
+
+@pytest.mark.asyncio
+async def test_sqlite_migrated_user_resolves_to_default_library_settings(
+    legacy_db_path, client
+):
+    backend = _open_backend(legacy_db_path)
+    backend.store_user(
+        {
+            "id": "123",
+            "name": "tester",
+            "picture": "",
+            "refresh_token": "refresh",
+            "expires_in": 9999999,
+            "last_updated": datetime.datetime.utcnow(),
+        }
+    )
+    migrated_user = backend.get_user("123")
+    assert migrated_user["library_on_add"] is None
+
+    # Config page pre-selects the defaults
+    with patch("app.routes.ui.get_user", return_value=migrated_user):
+        async with client.session_transaction() as sess:
+            sess["user"] = {"uid": "123"}
+        html = await (await client.get("/configure")).get_data(as_text=True)
+    for setting, default in [
+        ("library_on_add", "plan_to_watch"),
+        ("library_on_remove", "none"),
+        ("library_on_watched", "sync"),
+        ("library_on_unwatched", "rollback"),
+    ]:
+        assert re.search(
+            rf'name="{setting}"(?:(?!</select>).)*<option value="{default}"\s*selected',
+            html,
+            re.S,
+        ), setting
+
+    # Library route adds as Plan to Watch, like today
+    unlisted = Anime({"id": "12345", "num_episodes": 12, "my_list_status": None})
+    with (
+        patch("app.services.db.get_user", return_value=migrated_user),
+        patch(
+            "app.services.mal_service.MalService.get_anime_details",
+            new_callable=AsyncMock,
+            return_value=unlisted,
+        ),
+        patch(
+            "app.services.mal_service.MalService.update_watch_status",
+            new_callable=AsyncMock,
+        ) as mock_update,
+    ):
+        response = await client.get("/123/library/anime/mal:12345/action=libraryAdd.json")
+
+    assert (await response.json)["success"] is True
+    assert mock_update.call_args.kwargs["status"] == "plan_to_watch"

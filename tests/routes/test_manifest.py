@@ -128,3 +128,25 @@ async def test_catalog_filtering_invalid_catalog(mock_user, client):
 
     data = await response.json
     assert len(data["catalogs"]) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {},
+        {"catalogs": ["watching"]},
+        {"library_on_watched": "none", "library_on_unwatched": "none"},
+        {
+            "catalogs": [],
+            "library_on_watched": "none",
+            "library_on_unwatched": "none",
+        },
+    ],
+)
+async def test_configured_manifest_always_declares_library_resource(settings, client):
+    with patch("app.routes.manifest.get_user", return_value={"uid": "123", **settings}):
+        response = await client.get("/123/manifest.json")
+
+    manifest = await response.json
+    assert "library" in manifest["resources"]
