@@ -4,8 +4,7 @@
 {% block content %}
     <header class="hero">
         <h1>Your MyAnimeList, inside Stremio</h1>
-        <p>Access and manage your MyAnimeList (MAL) anime lists directly in Stremio. Easily track your watched anime,
-            plan to watch, and sync progress with MAL automatically.</p>
+        <p>Easily view, track, and sync progress with MAL automatically.</p>
         <a class="btn btn-lg btn-accent" href="{{ url_for('auth.authorize_user') }}">Sign in with MyAnimeList</a>
     </header>
 
@@ -13,7 +12,7 @@
         <ul class="feature-list">
             <li><i class="fa-solid fa-fw fa-list" aria-hidden="true"></i>View and manage your MAL anime lists</li>
             <li><i class="fa-solid fa-fw fa-filter" aria-hidden="true"></i>Filter anime by genre</li>
-            <li><i class="fa-solid fa-fw fa-rotate" aria-hidden="true"></i>Sync progress (Watching, Completed, On Hold)
+            <li><i class="fa-solid fa-fw fa-rotate" aria-hidden="true"></i>Sync progress (Watching, Completed, On Hold) and library
                 with MAL</li>
         </ul>
     {% endcall %}
@@ -21,10 +20,10 @@
     {% call section("syncing", "How syncing works", "What happens on MAL when you watch something.") %}
         <div class="sync-flow">
             {% for when, before, after in [
-                ("Watching an episode", "Plan to Watch", "Watching"),
-                ("Watching a movie", "Plan to Watch", "Completed"),
-                ("Watching an episode", "Watching", "Progress updated; the last episode marks Completed"),
-                ("Watching an episode", "On Hold", "Watching"),
+                ("Watching an episode", "Plan to Watch", "marks anime as Watching"),
+                ("Watching a movie", "Plan to Watch", "marks as Completed"),
+                ("Watching an episode", "Watching", "Progress updated; last episode marks as Completed"),
+                ("Watching an episode", "On Hold", "marks as Watching"),
             ] %}
                 <div class="sync-row">
                     <span class="setting-desc sync-when">{{ when }}</span>
@@ -35,8 +34,6 @@
                 </div>
             {% endfor %}
         </div>
-        <p class="section-help"><strong>Note:</strong> Since Stremio lacks built-in tracking, the addon marks
-            progress when subtitles are requested, not when the episode is fully watched.</p>
     {% endcall %}
 
     <p class="setting-desc aside"><strong>No content showing?</strong> Your MyAnimeList session may have expired. Sign

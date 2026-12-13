@@ -39,16 +39,21 @@
                 <p class="setting-desc mb-0">If none are selected, only search results are available. Tracking and
                     syncing still work.</p>
                 <p class="setting-warn mb-0">
-                    <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>You'll need to uninstall
-                    and reinstall the addon after changing this setting.
+                    <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>You'll need to 
+                    reinstall the addon after changing this setting.
                 </p>
             </div>
 
             <div class="setting-row">
                 <label class="setting-label" for="sort_watchlist">
                     <span class="setting-title">Sort User Watchlists By</span>
-                    <span class="setting-desc">Last Updated: most recently updated first. Title: A to Z. Release
-                        Date: newest first. Score: your highest-rated first.</span>
+                    <span class="setting-desc">Last Updated: most recently updated first. 
+                        <br>
+                        Title: alphabetical (A-Z) order.
+                        <br>
+                        Date: newest first. 
+                        <br>
+                        Score: your highest-rated first.</span>
                 </label>
                 <div class="setting-control">
                     <select id="sort_watchlist" name="sort_watchlist" class="form-select control-select">
@@ -101,8 +106,7 @@
                     <span class="setting-desc">Adds anime that aren't on your MAL list yet when you watch them.</span>
                     <span class="setting-scope">
                         <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>Applies when you play an
-                        episode and when you mark episodes watched. Adding, removing and marking unwatched don't use
-                        it.
+                        episode and when you mark episodes as watched in Stremio.
                     </span>
                 </label>
                 <div class="setting-control form-switch">
@@ -148,7 +152,7 @@
                 "setting": "library_on_unwatched",
                 "when": "When you mark episodes or a series as unwatched",
                 "hints": {
-                    "rollback": "Sets your MAL progress back to before that episode, if it's the latest one you've watched. A whole series goes back to Plan to Watch. Dropped and On Hold keep their status.",
+                    "rollback": "Sets your MAL progress back to before that episode, if it's the latest one you've watched. A whole series marked as unwatched goes back to 'Plan to Watch'. Dropped and On Hold keep their status.",
                     "none": "Your MAL list isn't touched.",
                 },
                 "note": "Completed entries are never changed. Marking unwatched never adds an anime to MAL.",
@@ -200,13 +204,6 @@
                     <li>Unwatching a whole series resets your progress to zero and sets it to Plan to Watch.
                         Dropped and On Hold keep their status. The anime stays on your MAL list.</li>
                 </ul>
-                <div class="setting-title mt-2">Compatibility</div>
-                <ul class="compat">
-                    <li>Stremio Web <span class="pill pill-ok">Supported</span></li>
-                    <li>Stremio Desktop <span class="pill pill-ok">Supported</span></li>
-                    <li>Stremio Android <span class="pill pill-unknown">Not yet confirmed</span></li>
-                    <li>Stremio iOS <span class="pill pill-unknown">Not yet confirmed</span></li>
-                </ul>
             </details>
         {% endcall %}
 
@@ -218,7 +215,7 @@
     </form>
 
     {# 4. Install: outside the form, since nothing here is a setting #}
-    {% call section("install", "Install the addon", "Add it to Stremio, or reinstall after changing Watchlists.") %}
+    {% call section("install", "Install the addon", "Add it to Stremio, or reinstall after changing Watchlists") %}
         <div class="setting-row setting-row-stack">
             <div class="install">
                 <a class="btn btn-accent" href="{{ manifest_magnet }}">
