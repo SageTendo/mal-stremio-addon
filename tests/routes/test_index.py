@@ -32,14 +32,13 @@ async def test_signed_out_index_explains_and_offers_sign_in(client):
     assert "Your MyAnimeList, inside Stremio" in text
     assert links(html).get("Sign in with MyAnimeList") == "/authorization"
     for row in [
-        "Watching an episode Plan to Watch becomes Watching",
-        "Watching a movie Plan to Watch becomes Completed",
+        "Watching an episode Plan to Watch becomes marks anime as Watching",
+        "Watching a movie Plan to Watch becomes marks as Completed",
         "Watching an episode Watching becomes Progress updated; "
-        "the last episode marks Completed",
-        "Watching an episode On Hold becomes Watching",
+        "last episode marks as Completed",
+        "Watching an episode On Hold becomes marks as Watching",
     ]:
         assert row in text
-    assert "the addon marks progress when subtitles are requested" in text
     assert "Your MyAnimeList session may have expired. Sign in again above." in text
 
 

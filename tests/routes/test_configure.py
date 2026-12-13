@@ -248,8 +248,10 @@ async def test_get_explains_library_sync_and_tracking_scope(db_user, logged_in):
     text = await _page_text(logged_in)
 
     # Track unlisted anime: playback and Mark watched only
-    assert "Applies when you play an episode and when you mark episodes watched" in text
-    assert "Adding, removing and marking unwatched don't use it" in text
+    assert (
+        "Applies when you play an episode and when you mark episodes as watched "
+        "in Stremio" in text
+    )
     # Protections, next to the actions they protect
     assert "Anime already on your MAL list are never changed" in text
     assert "Completed entries are never changed or deleted" in text
@@ -258,7 +260,7 @@ async def test_get_explains_library_sync_and_tracking_scope(db_user, logged_in):
     # "How this works" detail
     assert "unwatching an earlier episode doesn't change MAL" in text
     assert "Dropped and On Hold keep their status" in text
-    # Compatibility
+    # Which Stremio apps it needs
     assert "needs a Stremio app that sends Library changes to the addon" in text
 
 
@@ -268,7 +270,7 @@ async def test_get_explains_watchlist_selection(db_user, logged_in):
 
     assert "If none are selected, only search results are available" in text
     assert "Tracking and syncing still work" in text
-    assert "uninstall and reinstall the addon after changing this setting" in text
+    assert "You'll need to reinstall the addon after changing this setting" in text
 
 
 @pytest.mark.asyncio
