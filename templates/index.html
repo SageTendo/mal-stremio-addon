@@ -20,10 +20,10 @@
     {% call section("syncing", "How syncing works", "What happens on MAL when you watch something.") %}
         <div class="sync-flow">
             {% for when, before, after in [
-                ("Watching an episode", "Plan to Watch", "marks anime as Watching"),
-                ("Watching a movie", "Plan to Watch", "marks as Completed"),
+                ("Watching an episode", "Plan to Watch", "Watching"),
+                ("Watching a movie", "Plan to Watch", "Completed"),
                 ("Watching an episode", "Watching", "Progress updated; last episode marks as Completed"),
-                ("Watching an episode", "On Hold", "marks as Watching"),
+                ("Watching an episode", "On Hold", "Watching"),
             ] %}
                 <div class="sync-row">
                     <span class="setting-desc sync-when">{{ when }}</span>
