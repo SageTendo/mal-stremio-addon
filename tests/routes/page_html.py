@@ -24,7 +24,10 @@ def links(html: str) -> dict[str, str]:
 
 
 def assert_one_stable_bootstrap(html: str) -> None:
-    """Bootstrap's CSS and JS come from one stable release, each with SRI."""
+    """Bootstrap's CSS and JS come from one stable release, each with SRI.
+
+    Unlike the readers above this checks asset tags, since a version mismatch or a
+    missing integrity hash has no visible text to read."""
     tags = re.findall(r"<(?:link|script)\b[^>]*bootstrap@[^>]*>", html)
     kinds = {"css" if t.startswith("<link") else "js" for t in tags}
     assert kinds == {"css", "js"}, f"expected Bootstrap CSS and JS, got {tags}"
