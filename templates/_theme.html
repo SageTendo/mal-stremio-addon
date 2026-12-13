@@ -68,7 +68,6 @@
     .alert-danger { border-left-color: var(--danger); }
     .alert-warning { border-left-color: var(--warn); color: var(--muted); }
     .alert-info { border-left-color: var(--accent); }
-    .alert .btn-close { filter: invert(1) grayscale(1) brightness(1.5); }
     .alert .btn-close:focus { box-shadow: var(--focus); }
 
     /* Footer */
@@ -114,28 +113,48 @@
     .control-select:focus, .control-input:focus { border-color: var(--accent); box-shadow: var(--focus); }
     .setting-control .control-select { width: 100%; }
     @media (min-width: 768px) { .setting-control .control-select { width: 17.5rem; } }
-    .control-switch {
-        width: 2.75rem !important; height: 1.5rem !important; margin: 0 !important; cursor: pointer;
+    /* Bootstrap draws the knob from --bs-form-switch-bg under .form-switch, so set it at that specificity */
+    .form-switch .control-switch {
+        width: 2.75rem; height: 1.5rem; margin: 0; cursor: pointer;
         background-color: var(--surface-2); border-color: var(--control-border);
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23A1A1AA'/%3e%3c/svg%3e");
+        --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23A1A1AA'/%3e%3c/svg%3e");
     }
-    .control-switch:checked {
+    .form-switch .control-switch:checked {
         background-color: var(--accent); border-color: var(--accent);
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+        --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
     }
-    .control-switch:focus { box-shadow: var(--focus); border-color: var(--accent); }
+    .form-switch .control-switch:focus { box-shadow: var(--focus); border-color: var(--accent); }
+    .form-switch .control-switch:focus:not(:checked) {
+        --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23A1A1AA'/%3e%3c/svg%3e");
+    }
     .form-switch.setting-control { padding-left: 0; }
 
-    /* Buttons: accent for primary, red only for destructive */
-    .btn-accent, .btn-subtle, .btn-danger-solid { border-radius: var(--radius-sm); font-size: .875rem; font-weight: 550; padding: 8px 14px; }
-    .btn-accent.btn-lg { font-size: 1rem; padding: 11px 20px; }
-    .btn-accent { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
-    .btn-accent:hover, .btn-accent:focus { background: var(--accent-hover); color: #fff; }
-    .btn-subtle { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-subtle:hover, .btn-subtle:focus { background: var(--surface-hover); color: var(--text); }
-    .btn-danger-solid { background: var(--danger); color: #fff; border: 1px solid var(--danger); }
-    .btn-danger-solid:hover, .btn-danger-solid:focus { background: var(--danger-hover); color: #fff; }
-    .btn:focus, .btn:focus-visible, .account-btn:focus-visible, .brand:focus-visible { box-shadow: var(--focus); outline: none; }
+    /* Buttons: accent for primary, red only for destructive. Bootstrap's .btn reads every state
+       (hover, focus, pressed, disabled) from these variables. */
+    .btn-accent, .btn-subtle, .btn-danger-solid {
+        --bs-btn-border-radius: var(--radius-sm); --bs-btn-font-size: .875rem; --bs-btn-font-weight: 550;
+        --bs-btn-padding-x: 14px; --bs-btn-padding-y: 8px; --bs-btn-focus-box-shadow: var(--focus);
+    }
+    .btn-accent.btn-lg { --bs-btn-font-size: 1rem; --bs-btn-padding-x: 20px; --bs-btn-padding-y: 11px; }
+    .btn-accent {
+        --bs-btn-color: #fff; --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent);
+        --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--accent-hover); --bs-btn-hover-border-color: var(--accent-hover);
+        --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--accent-hover); --bs-btn-active-border-color: var(--accent-hover);
+        --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent);
+    }
+    .btn-subtle {
+        --bs-btn-color: var(--text); --bs-btn-bg: var(--surface-2); --bs-btn-border-color: var(--border);
+        --bs-btn-hover-color: var(--text); --bs-btn-hover-bg: var(--surface-hover); --bs-btn-hover-border-color: var(--border);
+        --bs-btn-active-color: var(--text); --bs-btn-active-bg: var(--surface-hover); --bs-btn-active-border-color: var(--border-strong);
+        --bs-btn-disabled-color: var(--muted); --bs-btn-disabled-bg: var(--surface-2); --bs-btn-disabled-border-color: var(--border);
+    }
+    .btn-danger-solid {
+        --bs-btn-color: #fff; --bs-btn-bg: var(--danger); --bs-btn-border-color: var(--danger);
+        --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--danger-hover); --bs-btn-hover-border-color: var(--danger-hover);
+        --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--danger-hover); --bs-btn-active-border-color: var(--danger-hover);
+        --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: var(--danger); --bs-btn-disabled-border-color: var(--danger);
+    }
+    .btn:focus-visible, .account-btn:focus-visible, .brand:focus-visible { box-shadow: var(--focus); outline: none; }
 
     /* Dialogs */
     .modal-content { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }

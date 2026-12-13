@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from tests.routes.page_html import links, visible_text
+from tests.routes.page_html import assert_one_stable_bootstrap, links, visible_text
 
 
 @pytest.mark.asyncio
@@ -52,3 +52,10 @@ async def test_signed_in_index_redirects_to_configure(client):
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/configure")
+
+
+@pytest.mark.asyncio
+async def test_index_loads_one_stable_bootstrap(client):
+    response = await client.get("/")
+
+    assert_one_stable_bootstrap(await response.get_data(as_text=True))

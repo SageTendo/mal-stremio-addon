@@ -21,3 +21,16 @@ def links(html: str) -> dict[str, str]:
         if href and text:
             found[text] = html_lib.unescape(href.group(1))
     return found
+
+
+def assert_one_stable_bootstrap(html: str) -> None:
+    """Bootstrap's CSS and JS come from one stable release, each with SRI."""
+    tags = re.findall(r"<(?:link|script)\b[^>]*bootstrap@[^>]*>", html)
+    kinds = {"css" if t.startswith("<link") else "js" for t in tags}
+    assert kinds == {"css", "js"}, f"expected Bootstrap CSS and JS, got {tags}"
+    versions = {re.search(r"bootstrap@([^/]+)/", t).group(1) for t in tags}
+    assert len(versions) == 1, f"Bootstrap CSS and JS versions differ: {versions}"
+    assert re.fullmatch(r"5\.\d+\.\d+", versions.pop()), "not a stable 5.x release"
+    for tag in tags:
+        assert re.search(r'integrity="sha384-[A-Za-z0-9+/=]{64}"', tag), tag
+        assert 'crossorigin="anonymous"' in tag, tag

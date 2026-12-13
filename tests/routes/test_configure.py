@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 import pytest_asyncio
 
-from tests.routes.page_html import links, visible_text
+from tests.routes.page_html import assert_one_stable_bootstrap, links, visible_text
 
 STORED_USER = {
     "uid": "123",
@@ -603,3 +603,8 @@ async def test_configure_page_does_not_alert(db_user, logged_in):
     response = await logged_in.get("/configure")
 
     assert "alert(" not in await response.get_data(as_text=True)
+
+
+@pytest.mark.asyncio
+async def test_configure_page_loads_one_stable_bootstrap(db_user, logged_in):
+    assert_one_stable_bootstrap(await _page_html(logged_in))
