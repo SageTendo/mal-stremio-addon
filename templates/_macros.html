@@ -1,0 +1,12 @@
+{# Building blocks shared by pages. Styles live in _theme.html. #}
+
+{# A section: one surface with a heading and an optional subtitle #}
+{% macro section(id, title, subtitle="") %}
+    <section class="section" aria-labelledby="{{ id }}-title">
+        <header class="section-head">
+            <h2 id="{{ id }}-title">{{ title }}</h2>
+            {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}
+        </header>
+        {{ caller() }}
+    </section>
+{% endmacro %}

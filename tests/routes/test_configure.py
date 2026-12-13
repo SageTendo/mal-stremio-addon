@@ -1,5 +1,6 @@
 import html as html_lib
 import re
+from html.parser import HTMLParser
 from unittest.mock import patch
 
 import pytest
@@ -406,3 +407,118 @@ async def test_header_falls_back_for_user_without_name_or_picture(db_user, logge
     assert response.status_code == 200
     assert "MAL user 123" in text
     assert not re.search(r'<img\b[^>]*src="(None)?"', html)
+
+
+@pytest.mark.asyncio
+async def test_get_shows_heading_and_sections(db_user, logged_in):
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+    text = await _page_text(logged_in)
+
+    h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", html, re.S)
+    assert h1 and " ".join(h1.group(1).split()) == "Configure MAL-Stremio"
+    assert (
+        "Choose what the addon shows in Stremio and how it updates your MyAnimeList."
+        in text
+    )
+    for title, subtitle in [
+        ("Discovery & Display", "What appears in Stremio, and in what order."),
+        ("Playback Tracking", "What happens when you watch an episode."),
+        ("Library Sync", "What your Stremio Library does on MyAnimeList."),
+    ]:
+        assert f"{title} {subtitle}" in text, title
+
+
+class _FormDefaults(HTMLParser):
+    """What a browser submits for the page's first <form> when nothing is changed."""
+
+    def __init__(self):
+        super().__init__()
+        self.fields: list[tuple[str, str]] = []
+        self._in_form = False
+        self._form_done = False
+        self._select: str | None = None
+        self._select_value: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form" and not self._form_done:
+            self._in_form = True
+        if not self._in_form or "disabled" in a:
+            return
+        if tag == "input" and a.get("name"):
+            kind = a.get("type", "text")
+            if kind in ("checkbox", "radio"):
+                if "checked" in a:
+                    self.fields.append((a["name"], a.get("value", "on")))
+            elif kind not in ("submit", "button", "reset"):
+                self.fields.append((a["name"], a.get("value", "")))
+        elif tag == "select" and a.get("name"):
+            self._select, self._select_value = a["name"], None
+        elif tag == "option" and self._select is not None:
+            if self._select_value is None or "selected" in a:
+                self._select_value = a.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "select" and self._select is not None:
+            if self._select_value is not None:
+                self.fields.append((self._select, self._select_value))
+            self._select = None
+        elif tag == "form" and self._in_form:
+            self._in_form, self._form_done = False, True
+
+
+async def _submit_unchanged(client) -> None:
+    response = await client.get("/configure")
+    parser = _FormDefaults()
+    parser.feed(await response.get_data(as_text=True))
+    response = await client.post("/configure", form=parser.fields)
+    assert response.status_code == 200
+
+
+CONFIGURED_SETTINGS = {
+    "catalogs": ["watching", "seasonal"],
+    "sort_watchlist": "anime_title",
+    "sort_seasonal": "anime_score",
+    "nsfw_enabled": True,
+    "track_unlisted_anime": False,
+    "library_on_add": "watching",
+    "library_on_remove": "delete",
+    "library_on_watched": "none",
+    "library_on_unwatched": "none",
+}
+
+
+@pytest.mark.asyncio
+async def test_unchanged_form_saves_the_settings_it_loaded(db_user, logged_in):
+    user, mock_store = db_user
+    user |= CONFIGURED_SETTINGS
+
+    await _submit_unchanged(logged_in)
+
+    stored = _stored(mock_store)
+    for setting, value in CONFIGURED_SETTINGS.items():
+        assert stored[setting] == value, setting
+
+
+@pytest.mark.asyncio
+async def test_unchanged_form_saves_defaults_for_a_new_user(db_user, logged_in):
+    _, mock_store = db_user
+
+    await _submit_unchanged(logged_in)
+
+    stored = _stored(mock_store)
+    assert stored["catalogs"] == [
+        "plan_to_watch",
+        "watching",
+        "completed",
+        "on_hold",
+        "dropped",
+        "seasonal",
+    ]
+    assert stored["sort_watchlist"] == "list_updated_at"
+    assert stored["sort_seasonal"] == "anime_num_list_users"
+    assert stored["nsfw_enabled"] is False
+    assert stored["track_unlisted_anime"] is False
+    for setting, default in SPEC_DEFAULTS.items():
+        assert stored[setting] == default, setting

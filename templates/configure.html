@@ -1,205 +1,122 @@
 {% extends 'base.html' %}
-
-{# A settings section: heading on the left, muted subtitle on the right, dark gradient body #}
-{% macro section_card(title, subtitle, heading_class="fw-semibold text-info", card_class="") %}
-    <div class="card bg-dark text-white border-0 mb-4 shadow-sm {{ card_class }}">
-        <div class="card-body px-4 py-3 rounded-3 border border-secondary bg-gradient"
-             style="background: linear-gradient(145deg, #1a1a1a, #121212);">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="{{ heading_class }} m-0">{{ title }}</h5>
-                <small class="text-muted fst-italic">{{ subtitle }}</small>
-            </div>
-            {{ caller() }}
-        </div>
-    </div>
-{% endmacro %}
+{% from '_macros.html' import section %}
 
 {% block content %}
-    {# Description #}
-    <div class="card text-left bg-dark text-white">
-        <h5 class="card-title">Configure MAL-Stremio Addon</h5>
-        <p class="card-text">
-            Choose what the addon shows in Stremio and how it updates your MyAnimeList.
-        </p>
-    </div>
+    <header class="page-head">
+        <h1>Configure MAL-Stremio</h1>
+        <p>Choose what the addon shows in Stremio and how it updates your MyAnimeList.</p>
+    </header>
 
-    {# Configuration form #}
-    <form class="d-col p-3 mb-3 border border-secondary rounded-2 configure-form" action="/configure"
-          method="post">
-        <!-- Your Stremio Feed -->
-        {% call section_card("Your Stremio Feed", "What appears in Stremio, and in what order", card_class="mt-4") %}
-            <h6 class="fw-semibold mb-2">Watchlists to Show</h6>
-            <div class="list-group list-group-flush">
-                {% set user_catalogs = user.get('catalogs', None) %}
-                {% set no_catalogs = user_catalogs is none %}
-                <label
-                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                    <span>
-                        <i class="fa-solid fa-fw fa-clock text-warning me-2"></i>
-                        Show <span class="text-warning fw-semibold">Plan to Watch</span>
+    <form class="configure-form" action="/configure" method="post">
+        {# 1. Discovery & Display #}
+        {% call section("discovery", "Discovery & Display", "What appears in Stremio, and in what order.") %}
+            {% set user_catalogs = user.get('catalogs', None) %}
+            {% set no_catalogs = user_catalogs is none %}
+            <div class="setting-row setting-row-stack">
+                <div class="setting-label">
+                    <span class="setting-title" id="watchlists-title">Watchlists</span>
+                    <span class="setting-desc">The MAL lists shown as catalogs in Stremio.</span>
+                </div>
+                <div role="group" aria-labelledby="watchlists-title">
+                    {% for key, label in [
+                        ("plan_to_watch", "Plan to Watch"),
+                        ("watching", "Watching"),
+                        ("completed", "Completed"),
+                        ("on_hold", "On-Hold"),
+                        ("dropped", "Dropped"),
+                        ("seasonal", "Seasonal"),
+                    ] %}
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="include_{{ key }}"
+                                   name="include_{{ key }}"
+                                   {% if no_catalogs or (key in user_catalogs) %}checked{% endif %}>
+                            <label class="form-check-label" for="include_{{ key }}">{{ label }}</label>
+                        </div>
+                    {% endfor %}
+                </div>
+                <p class="setting-desc mb-0">If none are selected, only search results are available. Tracking and
+                    syncing still work.</p>
+                <p class="setting-warn mb-0">
+                    <i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>You'll need to uninstall
+                    and reinstall the addon after changing this setting.
+                </p>
+            </div>
+
+            <div class="setting-row">
+                <label class="setting-label" for="sort_watchlist">
+                    <span class="setting-title">Sort your watchlists by</span>
+                    <span class="setting-desc">Last Updated: most recently updated first. Title: A to Z. Release
+                        Date: newest first. Score: your highest-rated first.</span>
+                </label>
+                <div class="setting-control">
+                    <select id="sort_watchlist" name="sort_watchlist" class="form-select control-select">
+                        {% set selected_value = user.get('sort_watchlist') or default_sort %}
+                        {% for key, value in sort_options.items() %}
+                            <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
+                                {{ key }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="setting-row">
+                <label class="setting-label" for="sort_seasonal">
+                    <span class="setting-title">Sort Seasonal by</span>
+                    <span class="setting-desc">Popularity: how many MAL users have the anime on their list. Score:
+                        highest MAL score first.</span>
+                </label>
+                <div class="setting-control">
+                    <select id="sort_seasonal" name="sort_seasonal" class="form-select control-select">
+                        {% set selected_value = user.get('sort_seasonal') or default_seasonal_sort %}
+                        {% for key, value in seasonal_sort_options.items() %}
+                            <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
+                                {{ key }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="setting-row setting-row-switch">
+                <label class="setting-label" for="nsfw_enabled">
+                    <span class="setting-title">Show NSFW anime</span>
+                    <span class="setting-desc">Includes NSFW anime in your catalogs and searches.</span>
+                </label>
+                <div class="setting-control form-switch">
+                    <input class="form-check-input control-switch" type="checkbox" role="switch" id="nsfw_enabled"
+                           name="nsfw_enabled" value="true"
+                           {% if user.get('nsfw_enabled') is true %}checked{% endif %}>
+                </div>
+            </div>
+        {% endcall %}
+
+        {# 2. Playback Tracking: before Library Sync, because Mark watched refers to it #}
+        {% call section("playback", "Playback Tracking", "What happens when you watch an episode.") %}
+            <div class="setting-row setting-row-switch">
+                <label class="setting-label" for="track_unlisted_anime">
+                    <span class="setting-title">Track unlisted anime</span>
+                    <span class="setting-desc">Adds anime that aren't on your MAL list yet when you watch them.</span>
+                    <span class="setting-scope">
+                        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>Applies when you play an
+                        episode and when you mark episodes watched. Adding, removing and marking unwatched don't use
+                        it.
                     </span>
-                    <input class="form-check-input ms-2" type="checkbox" id="include_plan_to_watch"
-                           name="include_plan_to_watch"
-                           {% if no_catalogs or ("plan_to_watch" in user_catalogs) %}checked{% endif %}>
                 </label>
-
-                <label
-                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                    <div>
-                        <i class="fa-solid fa-fw fa-eye text-success me-2"></i>
-                        Show <span class="text-success fw-semibold">Watching</span>
-                    </div>
-                    <input class="form-check-input ms-2" type="checkbox" id="include_watching"
-                           name="include_watching"
-                           {% if no_catalogs or ("watching" in user_catalogs) %}checked{% endif %}>
-                </label>
-
-                <label
-                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                    <div>
-                        <i class="fa-solid fa-fw fa-circle-check text-primary me-2"></i>
-                        Show <span class="text-primary fw-semibold">Completed</span>
-                    </div>
-                    <input class="form-check-input ms-2" type="checkbox" id="include_completed"
-                           name="include_completed"
-                           {% if no_catalogs or ("completed" in user_catalogs) %}checked{% endif %}>
-                </label>
-
-                <label
-                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                    <div>
-                        <i class="fa-solid fa-fw fa-pause-circle text-info me-2"></i>
-                        Show <span class="text-info fw-semibold">On-Hold</span>
-                    </div>
-                    <input class="form-check-input ms-2" type="checkbox" id="include_on_hold" name="include_on_hold"
-                           {% if no_catalogs or ("on_hold" in user_catalogs) %}checked{% endif %}>
-                </label>
-
-                <label
-                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 mb-2 hover-glow">
-                    <div>
-                        <i class="fa-solid fa-fw fa-xmark-circle text-danger me-2"></i>
-                        Show <span class="text-danger fw-semibold">Dropped</span>
-                    </div>
-                    <input class="form-check-input ms-2" type="checkbox" id="include_dropped" name="include_dropped"
-                           {% if no_catalogs or ("dropped" in user_catalogs) %}checked{% endif %}>
-                </label>
-
-                <label
-                        class="list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center rounded-2 hover-glow">
-                    <div>
-                        <i class="fa-solid fa-fw fa-brands fa-pagelines bg-purple me-2" style="color:#C79EEA"></i>
-                        Show <span class="bg-purple fw-semibold" style="color:#C79EEA">Seasonal</span>
-                    </div>
-                    <input class="form-check-input ms-2" type="checkbox" id="include_seasonal" name="include_seasonal"
-                           {% if no_catalogs or ("seasonal" in user_catalogs) %}checked{% endif %}>
-                </label>
-            </div>
-            <p class="small text-muted mt-2 mb-1">
-                If none are selected, only search results are available. Tracking and syncing still work.
-            </p>
-            <p class="small text-warning fst-italic mb-0">
-                <i class="fa-solid fa-exclamation-triangle me-1"></i>
-                You'll need to uninstall and reinstall the addon after changing this setting.
-            </p>
-
-            <h6 class="fw-semibold mt-4 mb-2">Sorting and filtering</h6>
-            <div class="list-group list-group-flush">
-                <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                        <label for="sort_watchlist" class="d-flex align-items-start mb-0">
-                            <i class="fa-solid fa-fw fa-arrows-up-down text-warning me-2 mt-1"></i>
-                            <span class="fw-bold">Sort User Watchlists By</span>
-                        </label>
-                        <select id="sort_watchlist" name="sort_watchlist"
-                                class="form-select form-select-sm bg-dark text-white border-secondary">
-                            {% set selected_value = user.get('sort_watchlist') or default_sort %}
-                            {% for key, value in sort_options.items() %}
-                                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
-                                    {{ key }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="small text-muted mt-2 setting-detail">
-                        Last Updated: most recently updated first. Title: A to Z. Release Date: newest first.
-                        Score: your highest-rated first.
-                    </div>
-                </div>
-
-                <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
-                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                        <label for="sort_seasonal" class="d-flex align-items-start mb-0">
-                            <i class="fa-solid fa-fw fa-brands fa-pagelines me-2 mt-1" style="color:#C79EEA"></i>
-                            <span class="fw-bold">Sort Seasonal Anime List By</span>
-                        </label>
-                        <select id="sort_seasonal" name="sort_seasonal"
-                                class="form-select form-select-sm bg-dark text-white border-secondary">
-                            {% set selected_value = user.get('sort_seasonal') or default_seasonal_sort %}
-                            {% for key, value in seasonal_sort_options.items() %}
-                                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}>
-                                    {{ key }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="small text-muted mt-2 setting-detail">
-                        Popularity: how many MAL users have the anime on their list. Score: highest MAL score first.
-                    </div>
-                </div>
-
-                <div class="list-group-item bg-dark text-white border-secondary rounded-2 hover-glow">
-                    <div class="d-flex justify-content-between align-items-center gap-3">
-                        <label for="nsfw_enabled" class="d-flex align-items-start mb-0">
-                            <i class="fa-solid fa-fw fa-user-secret text-danger me-2 mt-1"></i>
-                            <span>
-                                <span class="fw-bold">Show NSFW anime</span>
-                                <small class="d-block text-muted">Includes NSFW anime in your catalogs and searches</small>
-                            </span>
-                        </label>
-                        <div class="form-check form-switch m-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="nsfw_enabled"
-                                   name="nsfw_enabled" value="true"
-                                   {% if user.get('nsfw_enabled') is true %}checked{% endif %}>
-                        </div>
-                    </div>
+                <div class="setting-control form-switch">
+                    <input class="form-check-input control-switch" type="checkbox" role="switch"
+                           id="track_unlisted_anime" name="track_unlisted_anime" value="true"
+                           {% if user.get('track_unlisted_anime') is true %}checked{% endif %}>
                 </div>
             </div>
         {% endcall %}
 
-        <!-- Playback Tracking -->
-        {% call section_card("Playback Tracking", "Adding anime you watch to MAL") %}
-            <div class="list-group list-group-flush">
-                <div class="list-group-item bg-dark text-white border-secondary rounded-2 hover-glow">
-                    <div class="d-flex justify-content-between align-items-center gap-3">
-                        <label for="track_unlisted_anime" class="d-flex align-items-start mb-0">
-                            <i class="fa-solid fa-fw fa-eye text-primary me-2 mt-1"></i>
-                            <span>
-                                <span class="fw-bold">Track unlisted anime</span>
-                                <small class="d-block text-muted">Adds anime that aren't on your MAL list yet when you watch them</small>
-                            </span>
-                        </label>
-                        <div class="form-check form-switch m-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="track_unlisted_anime"
-                                   name="track_unlisted_anime" value="true"
-                                   {% if user.get('track_unlisted_anime') is true %}checked{% endif %}>
-                        </div>
-                    </div>
-                    <div class="small text-info mt-2 setting-detail">
-                        Applies when you play an episode and when you mark episodes watched.
-                        Adding, removing and marking unwatched don't use it.
-                    </div>
-                </div>
-            </div>
-        {% endcall %}
-
-        <!-- Library Sync -->
+        {# 3. Library Sync #}
         {% set library_actions = [
             {
                 "setting": "library_on_add",
                 "title": "Add to library",
                 "when": "When you add an anime to your Stremio Library",
-                "icon": "fa-circle-plus text-success",
                 "hints": {
                     "plan_to_watch": "Adds it to your Plan to Watch list.",
                     "watching": "Adds it to your Watching list, with today as the start date.",
@@ -211,7 +128,6 @@
                 "setting": "library_on_remove",
                 "title": "Remove from library",
                 "when": "When you remove an anime from your Stremio Library",
-                "icon": "fa-circle-minus text-danger",
                 "hints": {
                     "none": "Your MAL list isn't touched.",
                     "dropped": "Sets it to Dropped. Episodes watched, score and dates are kept.",
@@ -224,7 +140,6 @@
                 "setting": "library_on_watched",
                 "title": "Mark watched",
                 "when": "When you mark episodes or a series as watched",
-                "icon": "fa-circle-check text-info",
                 "hints": {
                     "sync": "Moves your MAL progress up to that episode. A whole series is marked Completed. Anime not on your MAL list are only added if Track unlisted anime is on.",
                     "none": "Your MAL list isn't touched.",
@@ -234,7 +149,6 @@
                 "setting": "library_on_unwatched",
                 "title": "Mark unwatched",
                 "when": "When you mark episodes or a series as unwatched",
-                "icon": "fa-rotate-left text-warning",
                 "hints": {
                     "rollback": "Sets your MAL progress back to before that episode, if it's the latest one you've watched. A whole series goes back to Plan to Watch. Dropped and On Hold keep their status.",
                     "none": "Your MAL list isn't touched.",
@@ -242,52 +156,46 @@
                 "note": "Completed entries are never changed. Marking unwatched never adds an anime to MAL.",
             },
         ] %}
-        {% call section_card("Library Sync", "What your Stremio Library does on MAL",
-                             heading_class="fw-bold text-library-sync", card_class="library-sync") %}
-            <p class="small text-muted mb-3">
-                <i class="fa-solid fa-circle-info me-1"></i>Library Sync needs a Stremio app that sends Library
-                changes to the addon.
+        {% call section("library", "Library Sync", "What your Stremio Library does on MyAnimeList.") %}
+            <p class="section-note">
+                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>Library Sync needs a Stremio app that
+                sends Library changes to the addon.
             </p>
-            <div class="list-group list-group-flush">
-                {% for action in library_actions %}
-                    {% set setting = action.setting %}
-                    {% set selected_value = library_settings[setting] %}
-                    <div class="list-group-item bg-dark text-white border-secondary rounded-2 mb-2 hover-glow">
-                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                            <label for="{{ setting }}" class="d-flex align-items-start mb-0">
-                                <i class="fa-solid fa-fw {{ action.icon }} me-2 mt-1"></i>
-                                <span>
-                                    <span class="fw-bold">{{ action.title }}</span>
-                                    <small class="d-block text-muted">{{ action.when }}</small>
-                                </span>
-                            </label>
-                            <select id="{{ setting }}" name="{{ setting }}"
-                                    class="form-select form-select-sm bg-dark text-white border-secondary library-sync-select"
-                                    data-hint-target="{{ setting }}_hint">
-                                {% for option_label, value in library_sync_options[setting].items() %}
-                                    <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}
-                                            data-hint="{{ action.hints[value] }}">
-                                        {{ option_label }}
-                                    </option>
-                                {% endfor %}
-                            </select>
-                        </div>
+            {% for action in library_actions %}
+                {% set setting = action.setting %}
+                {% set selected_value = library_settings[setting] %}
+                <div class="setting-row setting-row-top">
+                    <div class="setting-label">
+                        <label for="{{ setting }}" class="setting-label">
+                            <span class="setting-title">{{ action.title }}</span>
+                            <span class="setting-desc">{{ action.when }}</span>
+                        </label>
                         <div id="{{ setting }}_hint"
-                             class="small mt-2 setting-detail {{ 'text-danger' if selected_value == 'delete' else 'text-info' }}">
+                             class="small {{ 'text-danger' if selected_value == 'delete' else 'text-info' }}">
                             {{ action.hints[selected_value] }}
                         </div>
                         {% if action.note %}
-                            <div class="small text-muted setting-detail">
-                                <i class="fa-solid fa-shield-halved me-1"></i>{{ action.note }}
-                            </div>
+                            <span class="setting-note">{{ action.note }}</span>
                         {% endif %}
                     </div>
-                {% endfor %}
-            </div>
+                    <div class="setting-control">
+                        <select id="{{ setting }}" name="{{ setting }}"
+                                class="form-select control-select library-sync-select"
+                                data-hint-target="{{ setting }}_hint">
+                            {% for option_label, value in library_sync_options[setting].items() %}
+                                <option value="{{ value }}" {% if value == selected_value %}selected{% endif %}
+                                        data-hint="{{ action.hints[value] }}">
+                                    {{ option_label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            {% endfor %}
 
-            <details class="how-this-works small mt-2">
-                <summary class="fw-semibold text-info">How this works</summary>
-                <ul class="mt-2 mb-2">
+            <details class="how-this-works">
+                <summary>How this works</summary>
+                <ul>
                     <li>MAL counts how many episodes you've watched, not which ones, so unwatching an earlier
                         episode doesn't change MAL.</li>
                     <li>Unwatching a batch of episodes only rolls back if it includes the latest episode you've
@@ -295,8 +203,8 @@
                     <li>Unwatching a whole series resets your progress to zero and sets it to Plan to Watch.
                         Dropped and On Hold keep their status. The anime stays on your MAL list.</li>
                 </ul>
-                <div class="fw-semibold">Compatibility</div>
-                <ul class="mt-1 mb-0">
+                <div class="setting-title mt-2">Compatibility</div>
+                <ul class="compat">
                     <li>Stremio Web: <span class="text-success">Supported</span></li>
                     <li>Stremio Desktop: <span class="text-success">Supported</span></li>
                     <li>Stremio Android: <span class="text-warning">Not yet confirmed</span></li>
@@ -306,9 +214,9 @@
         {% endcall %}
 
         {# Stays at the bottom of the screen while the form is in view #}
-        <div class="save-bar d-flex flex-column flex-sm-row align-items-sm-center gap-2">
-            <span id="unsavedChanges" class="small text-muted fst-italic me-sm-auto" aria-live="polite"></span>
-            <button class="btn btn-success" type="submit">Save settings</button>
+        <div class="save-bar">
+            <span id="unsavedChanges" class="unsaved-changes" aria-live="polite"></span>
+            <button class="btn btn-accent" type="submit">Save settings</button>
         </div>
     </form>
 
@@ -440,79 +348,32 @@
     </script>
 
     <style>
-        /* Soft hover highlight and transition */
-        .hover-glow {
-            transition: all 0.2s ease-in-out;
+        .setting-scope {
+            color: var(--muted); font-size: .8125rem; margin-top: 4px; padding: 8px 10px;
+            background: var(--surface-2); border-radius: var(--radius-sm);
         }
-
-        .hover-glow:hover {
-            background-color: #1e1e1e !important;
-            box-shadow: 0 0 6px rgba(0, 200, 255, 0.2);
-        }
-
-        .form-check-input {
-            width: 1.2rem;
-            height: 1.2rem;
-            cursor: pointer;
-            accent-color: #0dcaf0;
-        }
-
-        .form-switch .form-check-input {
-            width: 2.5rem;
-            height: 1.25rem;
-            margin-left: 0;
-        }
-
-        .text-library-sync {
-            color: #FF79C6;
-        }
-
-        .configure-form .form-select {
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
-        }
-
-        /* Line hints and notes up with the action title, past the icon */
-        .setting-detail {
-            padding-left: calc(1.25em + 0.5rem);
-        }
-
-        .how-this-works summary {
-            cursor: pointer;
-            width: fit-content;
-        }
-
-        .how-this-works summary:focus-visible {
-            outline: 2px solid #0dcaf0;
-            outline-offset: 2px;
-            border-radius: 2px;
-        }
-
-        .how-this-works ul {
-            padding-left: 1.25rem;
-        }
-
-        .save-bar {
-            position: sticky;
-            bottom: 0;
-            z-index: 1020;
-            margin: 1rem -1rem -1rem;
-            padding: 0.75rem 1rem;
-            background-color: #212529;
-            border-top: 1px solid #6c757d;
-            border-radius: 0 0 0.25rem 0.25rem;
-        }
-
-        @media (max-width: 575.98px) {
-            .save-bar .btn {
-                width: 100%;
-            }
-        }
-
+        .setting-note { color: var(--muted); font-size: .75rem; }
+        .section-note + .setting-row { border-top: 0; }
         @media (min-width: 768px) {
-            .configure-form .form-select {
-                width: 14rem;
-                flex-shrink: 0;
-            }
+            .setting-row.setting-row-top { align-items: flex-start; }
+        }
+
+        .how-this-works { border-top: 1px solid var(--border); padding: 12px 20px 16px; font-size: .8125rem; color: var(--muted); }
+        .how-this-works summary { color: var(--text); font-weight: 550; cursor: pointer; width: fit-content; }
+        .how-this-works ul { padding-left: 1.1rem; margin: 8px 0 0; }
+        .how-this-works li { margin-bottom: 4px; }
+        .how-this-works .compat { list-style: none; padding-left: 0; }
+
+        /* Save bar: sticky to the bottom while the form is on screen */
+        .save-bar {
+            position: sticky; bottom: 0; z-index: 1020; display: flex; align-items: center; gap: 12px;
+            margin: -8px 0 var(--section-gap); padding: 12px 16px; background: rgba(24, 25, 30, .96);
+            backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: var(--radius);
+        }
+        .unsaved-changes { margin-right: auto; color: var(--warn); font-size: .8125rem; }
+        @media (max-width: 575.98px) {
+            .save-bar { flex-direction: column; align-items: stretch; }
+            .unsaved-changes:empty { display: none; }
         }
     </style>
 {% endblock %}
