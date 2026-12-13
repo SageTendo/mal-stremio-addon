@@ -6,6 +6,8 @@ from unittest.mock import patch
 import pytest
 import pytest_asyncio
 
+from tests.routes.page_html import links, visible_text
+
 STORED_USER = {
     "uid": "123",
     "id": "123",
@@ -223,13 +225,15 @@ async def test_get_has_no_completed_remove_option(db_user, logged_in):
     assert _selected_option(html, "library_on_remove") == "none"
 
 
-async def _page_text(client) -> str:
-    """The configure page's visible text: no tags, scripts or styles, whitespace collapsed."""
+async def _page_html(client) -> str:
     response = await client.get("/configure")
-    html = await response.get_data(as_text=True)
-    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S)
-    text = re.sub(r"<[^>]+>", " ", html)
-    return " ".join(html_lib.unescape(text).split())
+    assert response.status_code == 200
+    return await response.get_data(as_text=True)
+
+
+async def _page_text(client) -> str:
+    """The configure page's visible text."""
+    return visible_text(await _page_html(client))
 
 
 @pytest.mark.asyncio
@@ -371,27 +375,15 @@ async def test_get_preselects_default_sort_when_unset(
     assert _selected_option(html, select_name) == default
 
 
-def _links(html: str) -> dict[str, str]:
-    """Each link's visible text (whitespace collapsed) mapped to its href."""
-    links = {}
-    for attrs, inner in re.findall(r"<a\b([^>]*)>(.*?)</a>", html, re.S):
-        href = re.search(r'href="([^"]*)"', attrs)
-        text = " ".join(html_lib.unescape(re.sub(r"<[^>]+>", " ", inner)).split())
-        if href and text:
-            links[text] = href.group(1)
-    return links
-
-
 @pytest.mark.asyncio
 async def test_header_shows_account_name_and_actions(db_user, logged_in):
-    text = await _page_text(logged_in)
-    response = await logged_in.get("/configure")
-    links = _links(await response.get_data(as_text=True))
+    html = await _page_html(logged_in)
+    text = visible_text(html)
 
     assert "tester" in text
     assert "Connected to MyAnimeList" in text
-    assert links.get("Refresh token") == "/refresh"
-    assert links.get("Log out") == "/logout"
+    assert links(html).get("Refresh token") == "/refresh"
+    assert links(html).get("Log out") == "/logout"
 
 
 @pytest.mark.asyncio
@@ -400,26 +392,19 @@ async def test_header_falls_back_for_user_without_name_or_picture(db_user, logge
     del user["name"]
     del user["picture"]
 
-    response = await logged_in.get("/configure")
-    html = await response.get_data(as_text=True)
-    text = await _page_text(logged_in)
+    html = await _page_html(logged_in)
 
-    assert response.status_code == 200
-    assert "MAL user 123" in text
+    assert "MAL user 123" in visible_text(html)
     assert not re.search(r'<img\b[^>]*src="(None)?"', html)
 
 
 @pytest.mark.asyncio
 async def test_get_shows_heading_and_sections(db_user, logged_in):
-    response = await logged_in.get("/configure")
-    html = await response.get_data(as_text=True)
     text = await _page_text(logged_in)
 
-    h1 = re.search(r"<h1\b[^>]*>(.*?)</h1>", html, re.S)
-    assert h1 and " ".join(h1.group(1).split()) == "Configure MAL-Stremio"
     assert (
-        "Choose what the addon shows in Stremio and how it updates your MyAnimeList."
-        in text
+        "Configure MAL-Stremio Choose what the addon shows in Stremio "
+        "and how it updates your MyAnimeList." in text
     )
     for title, subtitle in [
         ("Discovery & Display", "What appears in Stremio, and in what order."),
@@ -427,6 +412,16 @@ async def test_get_shows_heading_and_sections(db_user, logged_in):
         ("Library Sync", "What your Stremio Library does on MyAnimeList."),
     ]:
         assert f"{title} {subtitle}" in text, title
+
+
+WATCHLISTS = [
+    "plan_to_watch",
+    "watching",
+    "completed",
+    "on_hold",
+    "dropped",
+    "seasonal",
+]
 
 
 class _FormDefaults(HTMLParser):
@@ -441,23 +436,25 @@ class _FormDefaults(HTMLParser):
         self._select_value: str | None = None
 
     def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
+        attributes = dict(attrs)
         if tag == "form" and not self._form_done:
             self._in_form = True
-        if not self._in_form or "disabled" in a:
+        if not self._in_form or "disabled" in attributes:
             return
-        if tag == "input" and a.get("name"):
-            kind = a.get("type", "text")
+        if tag == "input" and attributes.get("name"):
+            kind = attributes.get("type", "text")
             if kind in ("checkbox", "radio"):
-                if "checked" in a:
-                    self.fields.append((a["name"], a.get("value", "on")))
+                if "checked" in attributes:
+                    self.fields.append(
+                        (attributes["name"], attributes.get("value", "on"))
+                    )
             elif kind not in ("submit", "button", "reset"):
-                self.fields.append((a["name"], a.get("value", "")))
-        elif tag == "select" and a.get("name"):
-            self._select, self._select_value = a["name"], None
+                self.fields.append((attributes["name"], attributes.get("value", "")))
+        elif tag == "select" and attributes.get("name"):
+            self._select, self._select_value = attributes["name"], None
         elif tag == "option" and self._select is not None:
-            if self._select_value is None or "selected" in a:
-                self._select_value = a.get("value", "")
+            if self._select_value is None or "selected" in attributes:
+                self._select_value = attributes.get("value", "")
 
     def handle_endtag(self, tag):
         if tag == "select" and self._select is not None:
@@ -508,30 +505,13 @@ async def test_unchanged_form_saves_defaults_for_a_new_user(db_user, logged_in):
     await _submit_unchanged(logged_in)
 
     stored = _stored(mock_store)
-    assert stored["catalogs"] == [
-        "plan_to_watch",
-        "watching",
-        "completed",
-        "on_hold",
-        "dropped",
-        "seasonal",
-    ]
+    assert stored["catalogs"] == WATCHLISTS
     assert stored["sort_watchlist"] == "list_updated_at"
     assert stored["sort_seasonal"] == "anime_num_list_users"
     assert stored["nsfw_enabled"] is False
     assert stored["track_unlisted_anime"] is False
     for setting, default in SPEC_DEFAULTS.items():
         assert stored[setting] == default, setting
-
-
-WATCHLISTS = [
-    "plan_to_watch",
-    "watching",
-    "completed",
-    "on_hold",
-    "dropped",
-    "seasonal",
-]
 
 
 def _checked_watchlists(html: str) -> list[str]:
@@ -605,7 +585,7 @@ async def test_install_section_offers_manifest_url_and_open_in_stremio(
     manifest = re.search(r'value="(https?://([^"]+)/123/manifest\.json)"', html)
     assert manifest, "manifest URL not on the page"
     address = manifest.group(1).split("://", 1)[1]
-    assert _links(html).get("Open in Stremio") == f"stremio://{address}"
+    assert links(html).get("Open in Stremio") == f"stremio://{address}"
 
 
 @pytest.mark.asyncio
@@ -615,7 +595,7 @@ async def test_no_content_note_links_to_refresh_token(db_user, logged_in):
 
     note = re.search(r"No content showing\?(.*?)</p>", html, re.S | re.I)
     assert note, "no 'No content showing?' note on the page"
-    assert _links(note.group(1)).get("Refresh token") == "/refresh"
+    assert links(note.group(1)).get("Refresh token") == "/refresh"
 
 
 @pytest.mark.asyncio

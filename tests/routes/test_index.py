@@ -1,24 +1,8 @@
-import html as html_lib
 import re
 
 import pytest
 
-
-def _text(html: str) -> str:
-    """Visible text, including visually hidden text: no tags, scripts or styles."""
-    html = re.sub(r"<(script|style)\b.*?</\1>", " ", html, flags=re.S)
-    return " ".join(html_lib.unescape(re.sub(r"<[^>]+>", " ", html)).split())
-
-
-def _links(html: str) -> dict[str, str]:
-    """Each link's visible text mapped to its href."""
-    links = {}
-    for attrs, inner in re.findall(r"<a\b([^>]*)>(.*?)</a>", html, re.S):
-        href = re.search(r'href="([^"]*)"', attrs)
-        text = _text(inner)
-        if href and text:
-            links[text] = href.group(1)
-    return links
+from tests.routes.page_html import links, visible_text
 
 
 @pytest.mark.asyncio
@@ -43,10 +27,10 @@ async def test_index_does_not_alert(client):
 async def test_signed_out_index_explains_and_offers_sign_in(client):
     response = await client.get("/")
     html = await response.get_data(as_text=True)
-    text = _text(html)
+    text = visible_text(html)
 
     assert "Your MyAnimeList, inside Stremio" in text
-    assert _links(html).get("Sign in with MyAnimeList") == "/authorization"
+    assert links(html).get("Sign in with MyAnimeList") == "/authorization"
     for row in [
         "Watching an episode Plan to Watch becomes Watching",
         "Watching a movie Plan to Watch becomes Completed",
