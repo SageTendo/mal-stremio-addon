@@ -217,32 +217,27 @@
         </div>
     </form>
 
-    {# Addon URL and install button #}
-    <div class="d-flex flex-column flex-md-row align-items-stretch mb-3">
-        <label for="manifest_url" class="input-group mb-2">
-            <input id="manifest_url" type="text" class="form-control bg-dark text-warning fs-6 rounded-0"
-                   aria-describedby="button-addon2"
-                   placeholder="Configure Addon to generate the addon's manifest URL"
-                   value="{{ manifest_url }}" readonly>
-        </label>
-
-        <div class="d-flex flex-column flex-md-row mb-2">
-            <button class="btn btn-outline-success text-white rounded-0" type="button" id="button-addon2"
-                    onclick="copy_to_clipboard()">
-                <i class="fa-regular fa-copy"></i> Copy Link
-            </button>
-            <button class="btn btn-success text-white rounded-0" onclick="location.href='{{ manifest_magnet }}'">
-                Open in Stremio
-            </button>
+    {# 4. Install: outside the form, since nothing here is a setting #}
+    {% call section("install", "Install the addon", "Add it to Stremio, or reinstall after changing Watchlists.") %}
+        <div class="setting-row setting-row-stack">
+            <div class="install">
+                <a class="btn btn-accent" href="{{ manifest_magnet }}">
+                    <i class="fa-solid fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>Open in Stremio</a>
+                <div class="install-url">
+                    <label for="manifest_url" class="visually-hidden">Manifest URL</label>
+                    <input id="manifest_url" type="text" class="form-control control-input" value="{{ manifest_url }}"
+                           readonly>
+                    <button type="button" class="btn btn-subtle" id="copyManifest">
+                        <i class="fa-regular fa-copy me-1" aria-hidden="true"></i><span>Copy</span></button>
+                </div>
+                <span id="copyStatus" class="visually-hidden" aria-live="polite"></span>
+            </div>
+            <span class="setting-desc">Or paste the manifest URL into the search box on Stremio's Addons page.</span>
         </div>
-    </div>
 
-    <div class="note mt-3 mb-3">
-        <strong>No Content Showing?</strong>
-        <br>
-        If no content is being displayed, it could be the result of your session expiring.
-        Log in again with MyAnimeList or 'Refresh MAL' on the addon webpage.
-    </div>
+        <p class="section-help"><strong>No content showing?</strong> Your MyAnimeList session may have expired.
+            <a href="{{ url_for('auth.refresh_token') }}">Refresh token</a>, or log in again.</p>
+    {% endcall %}
 
     {# Confirmation for "Remove from MAL list": only guards against misclicks #}
     <div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteLabel"
@@ -305,6 +300,51 @@
         document.querySelectorAll(".library-sync-select").forEach((select) => {
             select.addEventListener("change", () => updateLibrarySyncHint(select));
         });
+
+        // Copy the manifest URL, with feedback on the button rather than a popup
+        const copyButton = document.getElementById("copyManifest");
+        const copyLabel = copyButton.querySelector("span");
+        const copyStatus = document.getElementById("copyStatus");
+        const manifestInput = document.getElementById("manifest_url");
+        let copyReset;
+
+        function showCopyResult(copied) {
+            copyLabel.textContent = copied ? "Copied ✓" : "Couldn't copy";
+            copyStatus.textContent = copied
+                ? "Manifest URL copied"
+                : "Couldn't copy the manifest URL. Select it and copy it manually.";
+            copyButton.classList.toggle("is-copied", copied);
+            copyButton.classList.toggle("is-failed", !copied);
+            clearTimeout(copyReset);
+            copyReset = setTimeout(() => {
+                copyLabel.textContent = "Copy";
+                copyButton.classList.remove("is-copied", "is-failed");
+            }, 2000);
+        }
+
+        function copyBySelection() {
+            manifestInput.select();
+            manifestInput.setSelectionRange(0, manifestInput.value.length); // for mobile
+            try {
+                return document.execCommand("copy");
+            } catch {
+                return false;
+            } finally {
+                copyButton.focus(); // selecting moved focus to the input
+            }
+        }
+
+        copyButton.addEventListener("click", () => {
+            if (navigator.clipboard?.writeText) {
+                navigator.clipboard.writeText(manifestInput.value).then(
+                    () => showCopyResult(true),
+                    () => showCopyResult(copyBySelection()),
+                );
+            } else {
+                showCopyResult(copyBySelection());
+            }
+        });
+        manifestInput.addEventListener("focus", () => manifestInput.select());
 
         // Bootstrap's JS bundle loads after this block, so wait for the page
         document.addEventListener("DOMContentLoaded", () => {
@@ -399,6 +439,18 @@
         }
         .library-row.is-destructive .library-hint { color: var(--danger); }
         .modal-title-danger { color: var(--danger); }
+
+        /* Install */
+        .install { display: flex; flex-direction: column; gap: 8px; }
+        .install-url { display: flex; gap: 8px; min-width: 0; }
+        .install-url .control-input { flex: 1; min-width: 0; font-family: var(--mono); font-size: .8125rem; color: var(--muted) !important; }
+        #copyManifest { white-space: nowrap; }
+        #copyManifest.is-copied { color: var(--ok); border-color: rgba(76, 195, 138, .5); }
+        #copyManifest.is-failed { color: var(--danger); border-color: rgba(242, 85, 90, .5); }
+        @media (min-width: 768px) {
+            .install { flex-direction: row; }
+            .install-url { flex: 1; }
+        }
 
         /* Save bar: sticky to the bottom while the form is on screen */
         .save-bar {

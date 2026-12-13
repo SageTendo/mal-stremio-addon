@@ -593,3 +593,33 @@ async def test_library_sync_dropdowns_are_labelled_with_when_sentence(
     response = await logged_in.get("/configure")
 
     assert _label_for(await response.get_data(as_text=True), setting) == when
+
+
+@pytest.mark.asyncio
+async def test_install_section_offers_manifest_url_and_open_in_stremio(
+    db_user, logged_in
+):
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    manifest = re.search(r'value="(https?://([^"]+)/123/manifest\.json)"', html)
+    assert manifest, "manifest URL not on the page"
+    address = manifest.group(1).split("://", 1)[1]
+    assert _links(html).get("Open in Stremio") == f"stremio://{address}"
+
+
+@pytest.mark.asyncio
+async def test_no_content_note_links_to_refresh_token(db_user, logged_in):
+    response = await logged_in.get("/configure")
+    html = await response.get_data(as_text=True)
+
+    note = re.search(r"No content showing\?(.*?)</p>", html, re.S | re.I)
+    assert note, "no 'No content showing?' note on the page"
+    assert _links(note.group(1)).get("Refresh token") == "/refresh"
+
+
+@pytest.mark.asyncio
+async def test_configure_page_does_not_alert(db_user, logged_in):
+    response = await logged_in.get("/configure")
+
+    assert "alert(" not in await response.get_data(as_text=True)
