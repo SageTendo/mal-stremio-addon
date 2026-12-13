@@ -1,0 +1,156 @@
+{# The shared design: palette, page shell, header, sections, setting rows, form controls and buttons.
+   Included once from base.html so every page gets it. Page-only styles stay in their own templates. #}
+<style>
+    :root {
+        --bg: #101114;
+        --surface: #18191E;
+        --surface-2: #202127;
+        --border: #292B32;
+        --border-strong: #3A3D46;
+        --control-border: #4A4D57;
+        --text: #F1F1F3;
+        --muted: #A1A1AA;
+        --soft-text: #C9CAD1;
+        --accent: #4C8DFF;
+        --accent-hover: #3D7CF0;
+        --accent-soft: rgba(76, 141, 255, .14);
+        --accent-edge: rgba(76, 141, 255, .5);
+        --surface-hover: #2A2B33;
+        --surface-raised: rgba(24, 25, 30, .96);
+        --nav-bg: rgba(16, 17, 20, .85);
+        --danger: #F2555A;
+        --danger-hover: #E0444A;
+        --danger-edge: rgba(242, 85, 90, .5);
+        --warn: #E5B454;
+        --warn-soft: rgba(229, 180, 84, .12);
+        --ok: #4CC38A;
+        --ok-soft: rgba(76, 195, 138, .12);
+        --ok-edge: rgba(76, 195, 138, .5);
+        --radius: 12px;
+        --radius-sm: 8px;
+        --section-gap: 28px;
+        --focus: 0 0 0 3px rgba(76, 141, 255, .45);
+        --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        /* Switch knobs; data URIs can't use var(), so the off knob repeats --muted's hex */
+        --knob-off: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23A1A1AA'/%3e%3c/svg%3e");
+        --knob-on: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* Shell */
+    html, body { background: var(--bg); }
+    body { color: var(--text); font-family: var(--font); line-height: 1.5; }
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-hover); }
+    a:focus-visible, summary:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
+    .page { max-width: 880px; margin: 0 auto; padding: 84px 12px 0; }
+
+    /* Header */
+    .app-nav { background: var(--nav-bg); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 10px 0; }
+    .app-nav-inner { width: 100%; max-width: 880px; margin: 0 auto; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 650; text-decoration: none; letter-spacing: -.01em; }
+    .brand:hover { color: var(--text); }
+    .brand-mark { width: 26px; height: 26px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: .8rem; font-weight: 700; }
+    .account-btn { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; background: transparent; color: var(--text); border: 1px solid transparent; border-radius: 999px; font-size: .875rem; }
+    .account-btn:hover, .account-btn[aria-expanded="true"] { background: var(--surface-2); border-color: var(--border); }
+    .account-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 575.98px) { .account-name { display: none; } }
+    .account-chevron { font-size: .65rem; color: var(--muted); }
+    .account-menu { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; min-width: 220px; box-shadow: 0 12px 32px rgba(0, 0, 0, .5); }
+    .account-menu-head { display: flex; flex-direction: column; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+    .account-menu .dropdown-item { color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: .875rem; }
+    .account-menu .dropdown-item:hover, .account-menu .dropdown-item:focus { background: var(--surface-2); color: var(--text); }
+    .account-menu .menu-danger, .account-menu .menu-danger:hover, .account-menu .menu-danger:focus { color: var(--danger); }
+    .account-menu .dropdown-divider { border-color: var(--border); margin: 6px 0; }
+    .avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; flex-shrink: 0; font-size: .8rem; }
+    .avatar-initial { display: inline-flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+    /* Flash messages and the warning banner: surface with a coloured edge by category */
+    .alert { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-left-width: 3px; border-radius: var(--radius); font-size: .875rem; }
+    .alert-success { border-left-color: var(--ok); }
+    .alert-danger { border-left-color: var(--danger); }
+    .alert-warning { border-left-color: var(--warn); color: var(--muted); }
+    .alert-info { border-left-color: var(--accent); }
+    .alert .btn-close:focus { box-shadow: var(--focus); }
+
+    /* Footer */
+    footer { font-family: var(--font); font-size: .875rem; border-top: 1px solid var(--border); padding: 24px 12px 0; max-width: 880px; margin-left: auto !important; margin-right: auto !important; }
+    footer .text-muted { color: var(--muted) !important; }
+
+    /* Page heading */
+    .page-head { margin: 8px 0 var(--section-gap); }
+    .page-head h1 { font-size: 1.6rem; font-weight: 650; letter-spacing: -.01em; margin: 0 0 4px; }
+    .page-head p { color: var(--muted); margin: 0; }
+
+    /* Sections: one surface each, rows split by hairlines, no nested cards */
+    .section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--section-gap); }
+    .section-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+    .section-head h2 { font-size: 1.05rem; font-weight: 600; margin: 0; }
+    .section-head p { color: var(--muted); font-size: .875rem; margin: 2px 0 0; }
+    .section-note { color: var(--muted); font-size: .8125rem; margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+    .section-help { color: var(--muted); font-size: .8125rem; margin: 0; padding: 14px 20px 18px; border-top: 1px solid var(--border); }
+    .section-help strong { color: var(--text); font-weight: 550; }
+
+    /* Setting row: name and explanation on the left, control on the right; stacks below 768px */
+    .setting-row { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+    .setting-row + .setting-row { border-top: 1px solid var(--border); }
+    .setting-label { display: flex; flex-direction: column; gap: 3px; margin: 0; min-width: 0; }
+    .setting-title { font-weight: 550; font-size: .9375rem; color: var(--text); }
+    .setting-desc { color: var(--muted); font-size: .8125rem; }
+    .setting-warn { color: var(--warn); font-size: .8125rem; }
+    .setting-control { flex-shrink: 0; }
+    .setting-row-switch { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+    @media (min-width: 768px) {
+        .setting-row:not(.setting-row-stack) { flex-direction: row; align-items: center; justify-content: space-between; gap: 24px; }
+    }
+
+    /* Form controls */
+    .control-select, .control-input {
+        background-color: var(--surface-2) !important; color: var(--text) !important;
+        border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: .875rem; min-height: 38px;
+    }
+    .control-select {
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23A1A1AA' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+    }
+    .control-select:hover, .control-input:hover { border-color: var(--border-strong); }
+    .control-select:focus, .control-input:focus { border-color: var(--accent); box-shadow: var(--focus); }
+    .setting-control .control-select { width: 100%; }
+    @media (min-width: 768px) { .setting-control .control-select { width: 17.5rem; } }
+    /* Bootstrap draws the knob from --bs-form-switch-bg under .form-switch, so set it at that specificity */
+    .form-switch .control-switch {
+        width: 2.75rem; height: 1.5rem; margin: 0; cursor: pointer;
+        background-color: var(--surface-2); border-color: var(--control-border);
+        --bs-form-switch-bg: var(--knob-off);
+    }
+    .form-switch .control-switch:checked {
+        background-color: var(--accent); border-color: var(--accent);
+        --bs-form-switch-bg: var(--knob-on);
+    }
+    .form-switch .control-switch:focus { box-shadow: var(--focus); border-color: var(--accent); }
+    .form-switch .control-switch:focus:not(:checked) {
+        --bs-form-switch-bg: var(--knob-off);
+    }
+    .form-switch.setting-control { padding-left: 0; }
+
+    /* Buttons: accent for primary, red only for destructive. Bootstrap's .btn reads every state
+       (hover, focus, pressed, disabled) from these variables. */
+    .btn-accent, .btn-subtle, .btn-danger-solid {
+        --bs-btn-border-radius: var(--radius-sm); --bs-btn-font-size: .875rem; --bs-btn-font-weight: 550;
+        --bs-btn-padding-x: 14px; --bs-btn-padding-y: 8px; --bs-btn-focus-box-shadow: var(--focus);
+        --bs-btn-color: var(--tone-text); --bs-btn-bg: var(--tone); --bs-btn-border-color: var(--tone-border);
+        --bs-btn-hover-color: var(--tone-text); --bs-btn-hover-bg: var(--tone-hover); --bs-btn-hover-border-color: var(--tone-hover-border);
+        --bs-btn-active-color: var(--tone-text); --bs-btn-active-bg: var(--tone-hover); --bs-btn-active-border-color: var(--tone-hover-border);
+        --bs-btn-disabled-color: var(--tone-text); --bs-btn-disabled-bg: var(--tone); --bs-btn-disabled-border-color: var(--tone-border);
+    }
+    .btn-accent.btn-lg { --bs-btn-font-size: 1rem; --bs-btn-padding-x: 20px; --bs-btn-padding-y: 11px; }
+    .btn-accent { --tone: var(--accent); --tone-hover: var(--accent-hover); --tone-text: #fff; --tone-border: var(--tone); --tone-hover-border: var(--tone-hover); }
+    .btn-danger-solid { --tone: var(--danger); --tone-hover: var(--danger-hover); --tone-text: #fff; --tone-border: var(--tone); --tone-hover-border: var(--tone-hover); }
+    .btn-subtle { --tone: var(--surface-2); --tone-hover: var(--surface-hover); --tone-text: var(--text); --tone-border: var(--border); --tone-hover-border: var(--border-strong); }
+    .btn:focus-visible, .account-btn:focus-visible, .brand:focus-visible { box-shadow: var(--focus); outline: none; }
+
+    /* Dialogs */
+    .modal-content { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
+    .modal-header, .modal-footer { border-color: var(--border); }
+    .modal-title { font-size: 1.05rem; font-weight: 600; }
+    .modal-body { font-size: .875rem; }
+</style>
