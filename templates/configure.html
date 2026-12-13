@@ -17,21 +17,23 @@
                     <span class="setting-title" id="watchlists-title">Watchlists</span>
                     <span class="setting-desc">The MAL lists shown as catalogs in Stremio.</span>
                 </div>
-                <div role="group" aria-labelledby="watchlists-title">
-                    {% for key, label in [
-                        ("plan_to_watch", "Plan to Watch"),
-                        ("watching", "Watching"),
-                        ("completed", "Completed"),
-                        ("on_hold", "On-Hold"),
-                        ("dropped", "Dropped"),
-                        ("seasonal", "Seasonal"),
+                <div class="chips" role="group" aria-labelledby="watchlists-title">
+                    {% for key, label, colour in [
+                        ("plan_to_watch", "Plan to Watch", "#FFC107"),
+                        ("watching", "Watching", "#4CC38A"),
+                        ("completed", "Completed", "#4C8DFF"),
+                        ("on_hold", "On-Hold", "#0DCAF0"),
+                        ("dropped", "Dropped", "#F2555A"),
+                        ("seasonal", "Seasonal", "#C79EEA"),
                     ] %}
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="include_{{ key }}"
-                                   name="include_{{ key }}"
-                                   {% if no_catalogs or (key in user_catalogs) %}checked{% endif %}>
-                            <label class="form-check-label" for="include_{{ key }}">{{ label }}</label>
-                        </div>
+                        {# The real checkbox, visually hidden but focusable; its label is the chip #}
+                        <input class="chip-input" type="checkbox" id="include_{{ key }}" name="include_{{ key }}"
+                               {% if no_catalogs or (key in user_catalogs) %}checked{% endif %}>
+                        <label class="chip" for="include_{{ key }}" style="--dot: {{ colour }}">
+                            <span class="chip-dot" aria-hidden="true"></span>
+                            <span class="chip-text">{{ label }}</span>
+                            <i class="fa-solid fa-check chip-check" aria-hidden="true"></i>
+                        </label>
                     {% endfor %}
                 </div>
                 <p class="setting-desc mb-0">If none are selected, only search results are available. Tracking and
@@ -353,6 +355,25 @@
             background: var(--surface-2); border-radius: var(--radius-sm);
         }
         .setting-note { color: var(--muted); font-size: .75rem; }
+
+        /* Watchlist chips: two per row on phones, three from 576px */
+        .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        @media (min-width: 576px) { .chips { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+        .chip-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        .chip {
+            display: flex; align-items: center; gap: 8px; padding: 9px 12px; cursor: pointer; user-select: none;
+            border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2);
+            color: var(--muted); font-size: .875rem; transition: border-color .15s, background-color .15s, color .15s;
+        }
+        .chip:hover { border-color: var(--border-strong); color: var(--text); }
+        .chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); flex-shrink: 0; opacity: .55; }
+        .chip-text { flex: 1; min-width: 0; line-height: 1.25; }
+        .chip-check { color: var(--accent); font-size: .75rem; visibility: hidden; }
+        .chip-input:checked + .chip { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+        .chip-input:checked + .chip .chip-dot { opacity: 1; }
+        .chip-input:checked + .chip .chip-check { visibility: visible; }
+        .chip-input:focus-visible + .chip { box-shadow: var(--focus); }
+        @media (prefers-reduced-motion: reduce) { .chip { transition: none; } }
         .section-note + .setting-row { border-top: 0; }
         @media (min-width: 768px) {
             .setting-row.setting-row-top { align-items: flex-start; }

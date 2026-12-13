@@ -522,3 +522,46 @@ async def test_unchanged_form_saves_defaults_for_a_new_user(db_user, logged_in):
     assert stored["track_unlisted_anime"] is False
     for setting, default in SPEC_DEFAULTS.items():
         assert stored[setting] == default, setting
+
+
+WATCHLISTS = [
+    "plan_to_watch",
+    "watching",
+    "completed",
+    "on_hold",
+    "dropped",
+    "seasonal",
+]
+
+
+def _checked_watchlists(html: str) -> list[str]:
+    """The watchlists whose include_* checkbox is checked."""
+    checked = []
+    for key in WATCHLISTS:
+        inputs = re.findall(rf'<input[^>]*name="include_{key}"[^>]*>', html)
+        assert len(inputs) == 1, f"expected one include_{key} input, got {inputs}"
+        assert 'type="checkbox"' in inputs[0]
+        if re.search(r"\schecked\b", inputs[0]):
+            checked.append(key)
+    return checked
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "saved, expected",
+    [
+        ("missing", WATCHLISTS),
+        (None, WATCHLISTS),
+        (["watching", "seasonal"], ["watching", "seasonal"]),
+        (["completed"], ["completed"]),
+        ([], []),
+    ],
+)
+async def test_get_checks_saved_watchlists(saved, expected, db_user, logged_in):
+    user, _ = db_user
+    if saved != "missing":
+        user["catalogs"] = saved
+
+    response = await logged_in.get("/configure")
+
+    assert _checked_watchlists(await response.get_data(as_text=True)) == expected
