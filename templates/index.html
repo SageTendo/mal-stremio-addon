@@ -1,44 +1,74 @@
 {% extends 'base.html' %}
+{% from '_macros.html' import section %}
 
 {% block content %}
-    <div class="card border-0 bg-dark text-white">
-        <p>
-            Access and manage your MyAnimeList (MAL) anime lists directly in Stremio. Easily track your watched anime,
-            plan to watch, and sync progress with MAL automatically.
-        </p>
+    <header class="hero">
+        <h1>Your MyAnimeList, inside Stremio</h1>
+        <p>Access and manage your MyAnimeList (MAL) anime lists directly in Stremio. Easily track your watched anime,
+            plan to watch, and sync progress with MAL automatically.</p>
+        <a class="btn btn-lg btn-accent" href="{{ url_for('auth.authorize_user') }}">Sign in with MyAnimeList</a>
+    </header>
 
-        <p>
-        <h2>Features</h2>
-        <ul>
-            <li>View and manage your MAL anime lists</li>
-            <li>Filter anime by genre</li>
-            <li>Sync progress (Watching, Completed, On Hold) with MAL</li>
+    {% call section("features", "Features") %}
+        <ul class="feature-list">
+            <li><i class="fa-solid fa-fw fa-list" aria-hidden="true"></i>View and manage your MAL anime lists</li>
+            <li><i class="fa-solid fa-fw fa-filter" aria-hidden="true"></i>Filter anime by genre</li>
+            <li><i class="fa-solid fa-fw fa-rotate" aria-hidden="true"></i>Sync progress (Watching, Completed, On Hold)
+                with MAL</li>
         </ul>
+    {% endcall %}
 
-        <p>
-        <h2>How Syncing Works</h2>
-        <ul>
-            <li>Watching from "Plan to Watch" → Moves to "Watching"</li>
-            <li>Movies from "Plan to Watch" → Moves to "Completed"</li>
-            <li>Watching from "Watching" → Watched; last episode marks "Completed"</li>
-            <li>Watching from "On Hold" → Moves to "Watching"</li>
-        </ul>
-        <div class="note">
-            <strong>Note:</strong> Since Stremio lacks built-in tracking, the addon marks progress when subtitles are
-            requested, not when the episode is fully watched.
+    {% call section("syncing", "How syncing works", "What happens on MAL when you watch something.") %}
+        <div class="sync-flow">
+            {% for when, before, after in [
+                ("Watching an episode", "Plan to Watch", "Watching"),
+                ("Watching a movie", "Plan to Watch", "Completed"),
+                ("Watching an episode", "Watching", "Progress updated; the last episode marks Completed"),
+                ("Watching an episode", "On Hold", "Watching"),
+            ] %}
+                <div class="sync-row">
+                    <span class="setting-desc sync-when">{{ when }}</span>
+                    <span class="sync-status">{{ before }}</span>
+                    <i class="fa-solid fa-arrow-right sync-arrow" aria-hidden="true"></i><span
+                        class="visually-hidden">becomes</span>
+                    <span class="sync-status sync-status-after">{{ after }}</span>
+                </div>
+            {% endfor %}
         </div>
+        <p class="section-help"><strong>Note:</strong> Since Stremio lacks built-in tracking, the addon marks
+            progress when subtitles are requested, not when the episode is fully watched.</p>
+    {% endcall %}
 
-        <div class="note mt-5">
-            <strong>No Content Showing?</strong>
-            <br>
-            If no content is being displayed, it could be the result of your session expiring.
-            Log in again with MyAnimeList or 'Refresh MAL' on the addon webpage.
-        </div>
+    <p class="setting-desc aside"><strong>No content showing?</strong> Your MyAnimeList session may have expired. Sign
+        in again above.</p>
 
-        <p class="mt-3">
-            <button class="btn btn-primary" onclick="location.href='{{ url_for('auth.authorize_user') }}'">
-                Sign in with MyAnimeList
-            </button>
-        </p>
-    </div>
+    <style>
+        .hero { padding: 16px 0 32px; }
+        .hero h1 { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; margin: 0 0 8px; }
+        .hero p { color: var(--muted); font-size: 1rem; max-width: 60ch; margin: 0 0 20px; }
+        @media (max-width: 575.98px) {
+            .hero h1 { font-size: 1.6rem; }
+            .hero .btn { width: 100%; }
+        }
+
+        .feature-list { list-style: none; margin: 0; padding: 6px 0; }
+        .feature-list li { display: flex; align-items: center; gap: 12px; padding: 10px 20px; font-size: .9375rem; }
+        .feature-list li + li { border-top: 1px solid var(--border); }
+        .feature-list i { color: var(--accent); }
+
+        /* Before -> after status rows; the "when" line sits above them on phones */
+        .sync-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px 12px; padding: 12px 20px; }
+        .sync-row + .sync-row { border-top: 1px solid var(--border); }
+        .sync-when { grid-column: 1 / -1; }
+        .sync-status { font-size: .875rem; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); }
+        .sync-status-after { justify-self: start; border-color: rgba(76, 141, 255, .5); background: var(--accent-soft); }
+        .sync-arrow { color: var(--muted); font-size: .8rem; }
+        @media (min-width: 768px) {
+            .sync-row { grid-template-columns: 10rem 9rem auto 1fr; }
+            .sync-when { grid-column: auto; }
+        }
+
+        .aside { padding: 0 4px; }
+        .aside strong { color: var(--text); font-weight: 550; }
+    </style>
 {% endblock %}
