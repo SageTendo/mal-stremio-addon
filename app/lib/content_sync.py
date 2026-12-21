@@ -1,6 +1,5 @@
 from datetime import date
 from enum import Enum
-from typing import Optional
 
 from mal import WatchStatus
 
@@ -30,7 +29,7 @@ class UpdateStatus(Enum):
 
 def handle_current_status(
     status: str, current_episode: int, watched_episodes: int, total_episodes: int
-) -> Optional[str]:
+) -> str | None:
     if status in {"watching", "plan_to_watch", "on_hold"}:
         if total_episodes > 0 and current_episode >= total_episodes:
             return "completed"
@@ -51,8 +50,8 @@ def _parse_id_and_episode(content_id: str) -> tuple[str, int]:
 
 
 async def handle_content_id(
-    content_id: str, cinemeta_service: Optional[CinemetaService] = None
-) -> tuple[Optional[str], int]:
+    content_id: str, cinemeta_service: CinemetaService | None = None
+) -> tuple[str | None, int]:
     """
     Extract the ID of the content and the current episode.
     If ID is a Kitsu ID, get the relevant MAL ID from the database.
@@ -120,7 +119,7 @@ async def handle_content_id(
 
 
 def determine_watch_dates(
-    watch_status: Optional[WatchStatus],
+    watch_status: WatchStatus | None,
     current_episode: int,
     total_episodes: int,
 ):

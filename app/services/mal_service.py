@@ -2,7 +2,7 @@ import ast
 import os
 import re
 import urllib.parse
-from typing import Optional, cast, get_args
+from typing import cast, get_args
 
 import aiohttp
 from mal import (
@@ -36,7 +36,7 @@ MAL_CLIENT_SECRET = os.environ.get("MAL_SECRET")
 
 class MalService:
     def __init__(self):
-        self._client: Optional[Client] = None
+        self._client: Client | None = None
 
     async def start(self):
         if self._client:
@@ -300,11 +300,11 @@ class MalService:
             catalog_id,
         )
 
-        mean_score: Optional[str] = None
+        mean_score: str | None = None
         if score := anime.mean:
             mean_score = str(score)
 
-        release_info: Optional[str] = None
+        release_info: str | None = None
         if anime.start_date:
             release_info = str(anime.start_date.year)
 
@@ -324,7 +324,7 @@ class MalService:
             "unknown",
             "music",
         ]
-        media_type: Optional[str] = None
+        media_type: str | None = None
         if anime.media_type:
             if anime.media_type.lower() in valid_series_types:
                 media_type = "series"
@@ -344,7 +344,7 @@ class MalService:
             "description": synopsis,
         }
 
-    def _resolve_to_cinemeta_id(self, mal_id: str) -> Optional[str]:
+    def _resolve_to_cinemeta_id(self, mal_id: str) -> str | None:
         """
         Resolves a MAL ID to a Cinemeta compatible media ID
         :param mal_id: The MAL ID to resolve
