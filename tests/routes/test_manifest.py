@@ -21,7 +21,8 @@ async def test_manifest(client):
     assert manifest["types"] is not None
     assert manifest["catalogs"] is not None
     assert manifest["behaviorHints"] is not None
-    assert manifest["resources"] is not None
+    assert "player" in manifest["resources"]
+    assert "subtitles" not in manifest["resources"]
     assert manifest["idPrefixes"] is not None
 
     for catalog in manifest["catalogs"]:

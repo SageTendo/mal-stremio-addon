@@ -1,3 +1,4 @@
+import logging
 import urllib.parse
 from typing import Optional
 
@@ -13,6 +14,7 @@ from quart import Blueprint
 import config
 from app.app import get_app
 from app.lib.content_sync import UpdateStatus, handle_content_id
+from app.lib.legacy_install import mark_legacy_install
 from app.routes.manifest import MANIFEST
 from app.routes.utils import log_error, respond_with
 from app.services.db import get_valid_user
@@ -30,9 +32,14 @@ async def addon_content_sync(
     user_id: str, content_type: str, content_id: str, _video_hash: str = ""
 ):
     """
+    LEGACY: kept only for installs whose cached manifest predates the `player`
+    resource. The current manifest no longer declares `subtitles`, so up-to-date
+    installs never call this. Remove once legacy traffic has died down.
+
     Synchronize watched status for a specific content with MyAnimeList.
     Stremio will call this endpoint when a user watches a video, requesting a subtitle for it.
     The addon will assume the user has watched the content and will update the watched status in MyAnimeList.
+    The user is flagged as a legacy install so they can be prompted to reinstall.
     :param user_id: The user's API token for MyAnimeList
     :param content_type: The type of content
     :param content_id: The ID of the content
@@ -67,6 +74,9 @@ async def addon_content_sync(
         return await respond_with(
             _create_sync_response(status=UpdateStatus.FAIL, message=error),
         )
+
+    logging.warning("LEGACY_SUBTITLES_SYNC: request from a pre-player install")
+    mark_legacy_install(user_id)
 
     try:
         token = user.get("access_token", "")

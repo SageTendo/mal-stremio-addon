@@ -10,6 +10,7 @@ from quart import (
 )
 
 import config
+from app.lib.legacy_install import is_legacy_install
 from app.services.db import get_user, store_user
 from config import Config
 
@@ -59,19 +60,13 @@ async def configure(user_id: str = ""):
             return redirect(url_for("ui.index"))
 
         await flash("Addon options configured.", "success")
-        r = await make_response(
-            await render_template(
-                "configure.html",
-                user=user,
-                sort_options=config.SORT_OPTIONS,
-                seasonal_sort_options=config.SEASONAL_SORT_OPTIONS,
-                manifest_url=manifest_url,
-                manifest_magnet=manifest_magnet,
-            )
-        )
-        r.headers["Cache-Control"] = "private, max-age=3600, stale-while-revalidate=600"
-        return r
+        return await _render_configure(user, manifest_url, manifest_magnet)
 
+    return await _render_configure(user, manifest_url, manifest_magnet)
+
+
+async def _render_configure(user: dict, manifest_url: str, manifest_magnet: str):
+    legacy_install = is_legacy_install(user["uid"])
     r = await make_response(
         await render_template(
             "configure.html",
@@ -80,9 +75,15 @@ async def configure(user_id: str = ""):
             seasonal_sort_options=config.SEASONAL_SORT_OPTIONS,
             manifest_url=manifest_url,
             manifest_magnet=manifest_magnet,
+            legacy_install=legacy_install,
         )
     )
-    r.headers["Cache-Control"] = "private, max-age=3600, stale-while-revalidate=600"
+    # Don't cache the reinstall banner, so it disappears as soon as the user reinstalls.
+    r.headers["Cache-Control"] = (
+        "private, no-cache"
+        if legacy_install
+        else "private, max-age=3600, stale-while-revalidate=600"
+    )
     return r
 
 
