@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta
-from typing import Optional
 
 from app.db import DBBackend
 from config import Config
@@ -19,7 +18,7 @@ class _MongoBackend(DBBackend):
             [("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_at_ttl"
         )
 
-    def get_user(self, user_id: str) -> Optional[dict]:
+    def get_user(self, user_id: str) -> dict | None:
         return self._col.find_one({"uid": user_id})
 
     def store_user(self, user_details: dict) -> bool:
@@ -31,7 +30,7 @@ class _MongoBackend(DBBackend):
             {"uid": user_id}, {"$set": data}, upsert=True
         ).acknowledged
 
-    def get_cache(self, key: str) -> Optional[dict]:
+    def get_cache(self, key: str) -> dict | None:
         doc = self._cache_col.find_one({"_id": key})
         return doc["value"] if doc else None
 

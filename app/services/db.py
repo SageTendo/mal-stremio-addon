@@ -1,10 +1,9 @@
 from datetime import datetime, timedelta
-from typing import Optional
 
 from app.db.db import db_backend
 
 
-def get_user(user_id: str) -> Optional[dict]:
+def get_user(user_id: str) -> dict | None:
     return db_backend.get_user(user_id)
 
 
@@ -12,7 +11,7 @@ def store_user(user_details: dict) -> bool:
     return db_backend.store_user(user_details)
 
 
-def get_cache(key: str) -> Optional[dict]:
+def get_cache(key: str) -> dict | None:
     return db_backend.get_cache(key)
 
 
@@ -20,7 +19,7 @@ def set_cache(key: str, value: dict, ttl_seconds: int) -> bool:
     return db_backend.set_cache(key, value, ttl_seconds)
 
 
-def get_valid_user(user_id: str) -> tuple[dict, Optional[str]]:
+def get_valid_user(user_id: str) -> tuple[dict, str | None]:
     user = get_user(user_id)
     if not user:
         return {}, "No user found. Please re-login to MyAnimeList."
